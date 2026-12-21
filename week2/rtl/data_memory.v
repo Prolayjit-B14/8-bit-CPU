@@ -1,27 +1,24 @@
-
 module data_memory (
-    input wire clk,
-    input wire mem_write,
-    input wire mem_read,
-
-    input wire [7:0] address,
-    input wire [7:0] write_data,
-
-    output wire [7:0] read_data
+    input  wire       clk,
+    input  wire       mem_write,
+    input  wire [7:0] addr,
+    input  wire [7:0] wdata,
+    output wire [7:0] rdata
 );
-
-    reg [7:0] memory [0:255];
+    reg [7:0] mem [0:255];
+    integer i;
 
     initial begin
-        $readmemh("data.hex", memory);
+        for (i = 0; i < 256; i = i + 1)
+            mem[i] = 8'h00;
     end
 
+    // Combinational read
+    assign rdata = mem[addr];
+
+    // Synchronous write
     always @(posedge clk) begin
         if (mem_write)
-            memory[address] <= write_data;
+            mem[addr] <= wdata;
     end
-
-    assign read_data = mem_read ? memory[address] : 8'b0;
-
 endmodule
-
