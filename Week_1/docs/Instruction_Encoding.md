@@ -79,6 +79,13 @@ All unused/reserved fields are set to `0` during assembly and ignored by the ins
 ## 6. Instruction Addressing and Label Resolution
 Instruction memory contains 256 words (`0x00`–`0xFF`), with one 16-bit instruction per address. Branch targets are 8-bit absolute addresses.
 
+## 7. Instruction Execution
+The processor executes each instruction in a **single clock cycle**:
+1. **Fetch:** `IMEM` outputs the 16-bit instruction addressed by `PC`.
+2. **Decode:** The combinational Control Unit decodes `opcode` (`[15:12]`) and sets all control signals.
+3. **Execute / Memory:** The ALU computes the result and `DMEM` handles `LOAD`/`STORE` as needed.
+4. **Writeback & PC Update:** On the rising clock edge, `R[d]`, `DMEM`, `Z`, and `PC` update simultaneously according to the active control signals.
+
 A two-pass assembler resolves symbolic labels:
 1. **Pass 1 (Symbol Table):** Assign sequential addresses starting at `0x00`. Record each label's name with the address of the following instruction.
 2. **Pass 2 (Encoding):** Replace label operands in `JMP` and `JZ` with their recorded 8-bit binary addresses.
