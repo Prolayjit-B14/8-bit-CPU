@@ -1,54 +1,45 @@
-
 `timescale 1ns/1ps
-
 module tb_data_memory;
+    reg        clk, mem_write;
+    reg  [7:0] addr, wdata;
+    wire [7:0] rdata;
+    integer    errors = 0;
 
-    reg clk, mem_write, mem_read;
-    reg [7:0] address, write_data;
-
-    wire [7:0] read_data;
-
-    data_memory uut (
-        .clk(clk),
-        .mem_write(mem_write),
-        .mem_read(mem_read),
-        .address(address),
-        .write_data(write_data),
-        .read_data(read_data)
+    data_memory dut (
+        .clk(clk), .mem_write(mem_write),
+        .addr(addr), .wdata(wdata), .rdata(rdata)
     );
 
+    initial clk = 0;
     always #5 clk = ~clk;
 
     initial begin
-        $dumpfile("data_memory.vcd");
+        $dumpfile("tb_data_memory.vcd");
         $dumpvars(0, tb_data_memory);
 
-        clk = 0;
-        mem_write = 0;
-        mem_read = 0;
-        address = 0;
-        write_data = 0;
+        // Initial memory reads 0
+        mem_write = 0; addr = 8'h10; wdata = 8'h00; #5;
+        if (rdata !== 8'h00) begin $display("FAIL: init rdata=%h", rdata); errors = errors + 1; end
 
-        #10;
+        // Write 0x37 (55) to address 0x10
+        mem_write = 1; addr = 8'h10; wdata = 8'h37;
+        @(posedge clk); #1;
 
-        address = 8'd10;
-        write_data = 8'd55;
-        mem_write = 1;
+        // Write 0xAA to address 0x20
+        addr = 8'h20; wdata = 8'hAA;
+        @(posedge clk); #1;
 
-        #10;
-        mem_write = 0;
-        mem_read = 1;
+        // Write disabled should not overwrite 0x10
+        mem_write = 0; addr = 8'h10; wdata = 8'hFF;
+        @(posedge clk); #1;
+        if (rdata !== 8'h37) begin $display("FAIL: addr 10 got=%h exp=37", rdata); errors = errors + 1; end
 
-        #2;
+        // Read back 0x20
+        addr = 8'h20; #5;
+        if (rdata !== 8'hAA) begin $display("FAIL: addr 20 got=%h exp=AA", rdata); errors = errors + 1; end
 
-        if (read_data == 55)
-            $display("DATA MEMORY: PASS");
-        else
-            $display("DATA MEMORY: FAIL");
-
+        if (errors == 0) $display("PASS: tb_data_memory (0 errors)");
+        else             $display("FAIL: tb_data_memory (%0d errors)", errors);
         $finish;
     end
-
 endmodule
-
-
