@@ -1,171 +1,49 @@
 # CPU Datapath Architecture
 
-## 1. Introduction
-
-The datapath is the hardware structure responsible for transferring and processing data during instruction execution.
-
-The proposed 8-bit Mini CPU consists of a Program Counter, instruction memory, Instruction Register, register bank, Arithmetic Logic Unit, data memory, control unit, and Zero Flag.
-
-The processor follows a multi-cycle execution model in which instruction fetching, decoding, execution, and memory operations are performed in separate stages.
-
-## 2. Functional Units
-
-### 2.1 Program Counter (PC)
-
-The Program Counter is an 8-bit register that stores the address of the next instruction to be fetched.
-
-During normal execution, the PC increments by one. For JMP and JZ instructions, the target address is loaded into the PC according to the control signals.
-
-### 2.2 Instruction Memory
-
-Instruction memory stores the program instructions.
-
-- Capacity: 256 instructions
-- Word width: 16 bits
-- Address width: 8 bits
-
-The Program Counter provides the address required to retrieve an instruction.
-
-### 2.3 Instruction Register (IR)
-
-The Instruction Register is a 16-bit register that stores the currently fetched instruction.
-
-It holds the instruction while the control unit decodes and executes it over subsequent clock cycles.
-
-### 2.4 Register Bank
-
-The register bank contains four general-purpose registers.
-
-- Register count: 4
-- Register width: 8 bits
-- Register identifiers: R0, R1, R2, R3
-
-It provides source operands to the ALU and stores the results of register-based operations.
-
-### 2.5 Arithmetic Logic Unit (ALU)
-
-The ALU performs arithmetic and logical operations on 8-bit operands.
-
-Supported operations:
-
-- ADD
-- ADDI
-- SUB
-- AND
-- OR
-
-The ALU generates an 8-bit result and updates the Zero Flag after arithmetic and logical operations.
-
-### 2.6 Data Memory
-
-Data memory stores program data and intermediate values.
-
-- Capacity: 256 bytes
-- Word width: 8 bits
-- Address width: 8 bits
-
-LOAD transfers data from memory into a register, while STORE writes register data into memory.
-
-### 2.7 Control Unit
-
-The control unit decodes the opcode stored in the Instruction Register and generates the control signals required for instruction execution.
-
-Its responsibilities include:
-
-- Instruction fetch and decode control.
-- Register selection and write enable.
-- ALU operation selection.
-- Data memory read and write control.
-- Program Counter update.
-- Instruction Register loading.
-- HALT control.
-
-The control unit uses a finite state machine to manage the processor's multi-cycle execution sequence.
-
-### 2.8 Zero Flag
-
-The Zero Flag is a one-bit status register.
-
-It is set when an arithmetic or logical operation produces a zero result. Otherwise, it is cleared.
-
-The JZ instruction checks this flag to determine whether a conditional jump should occur.
-
-## 3. Datapath Operation
-
-The processor performs instruction execution through the following stages.
-
-### 3.1 Instruction Fetch
-
-The Program Counter supplies an address to instruction memory. The fetched 16-bit instruction is loaded into the Instruction Register.
-
-The Program Counter is incremented to the next sequential instruction address.
-
-### 3.2 Instruction Decode
-
-The control unit decodes the opcode and identifies the instruction format.
-
-The register identifiers, immediate values, and memory addresses are extracted from the Instruction Register.
-
-### 3.3 Operand Read
-
-The register bank supplies the required source operands.
-
-Immediate instructions obtain their operands directly from the instruction fields.
-
-### 3.4 Execute
-
-The ALU performs the selected arithmetic or logical operation.
-
-For JMP and JZ instructions, the control unit determines the next Program Counter value.
-
-### 3.5 Memory Access
-
-LOAD and STORE instructions access data memory using the address specified in the M-Type instruction.
-
-### 3.6 Write Back
-
-The ALU result or memory data is written into the selected destination register when required.
-
-The processor then returns to the instruction fetch state unless HALT has been executed.
-
-## 4. Program Counter Control
-
-The Program Counter supports three primary operations:
-
-- Sequential execution: PC ← PC + 1.
-- Unconditional branch: PC ← Address.
-- Conditional branch: PC ← Address when Z = 1.
-
-A control mechanism selects the appropriate next address based on the current instruction and processor state.
-
-## 5. Multi-Cycle Control Sequence
-
-| State | Operation |
-|---|---|
-| FETCH | Read instruction memory and load IR |
-| DECODE | Decode opcode and identify operands |
-| EXECUTE | Perform ALU or control operation |
-| MEMORY | Perform LOAD or STORE when required |
-| WRITEBACK | Update destination register when required |
-| HALT | Stop normal instruction execution |
-
-The control unit determines which states are required for each instruction.
-
-## 6. Architectural Specifications
-
-| Component | Specification |
-|---|---|
-| Program Counter | 8-bit |
-| Instruction Register | 16-bit |
-| Register Bank | 4 × 8-bit |
-| ALU | 8-bit |
-| Instruction Memory | 256 × 16-bit |
-| Data Memory | 256 × 8-bit |
-| Zero Flag | 1-bit |
-| Control Unit | Finite State Machine |
-
-## 7. Design Objective
-
-The datapath provides the hardware structure required to execute the defined instruction set.
-
-The multi-cycle organisation allows the processor to reuse functional units across different execution stages, keeping the hardware design relatively compact and suitable for Verilog RTL implementation.
+**Execution Model:** Multi-cycle, Harvard memory organization  
+**Control Method:** Finite State Machine (FSM)  
+
+## 1. Architectural Overview
+The datapath uses separate instruction and data memories with an explicit **Instruction Register (`IR`)** to support multi-cycle execution. Separating instruction fetch, decode, execution, memory access, and writeback across discrete clock cycles allows hardware resources to be reused cleanly and maps directly onto a structured Verilog FSM for Week 2 implementation.
+
+## 2. Core Component Specifications
+
+| Component | Width / Capacity | Function |
+| :--- | :---: | :--- |
+| Program Counter (`PC`) | 8-bit | Holds the address of the next instruction (`0x00`–`0xFF`). |
+| Instruction Memory (`IMEM`) | 256 × 16-bit | Stores assembled machine instructions addressed by `PC`. |
+| Instruction Register (`IR`) | 16-bit | Latches the fetched instruction for decoding across states. |
+| Register Bank (`RF`) | 4 × 8-bit | General-purpose registers `R0`–`R3`. |
+| Arithmetic Logic Unit (`ALU`) | 8-bit | Executes `ADD`, `ADDI`, `SUB`, `AND`, and `OR`. |
+| Data Memory (`DMEM`) | 256 × 8-bit | Read/write byte storage accessed by `LOAD` and `STORE`. |
+| Zero Flag (`Z`) | 1-bit | Latched status bit asserted when ALU output equals `8'h00`. |
+| Control Unit (`FSM`) | — | Decodes `IR[15:12]` and drives cycle-by-cycle control signals. |
+
+## 3. Control Signals
+The Control Unit FSM coordinates datapath transfers via the following signals:
+
+* `pc_we` / `pc_sel` — Enables `PC` updates and selects between `PC + 1` (sequential) and `IR[11:4]` (branch target).
+* `ir_we` — Latches the output of `IMEM` into `IR` during `FETCH`.
+* `reg_we` — Enables synchronous writeback into the register selected by `IR[11:10]`.
+* `alu_op` — Selects the active ALU function (`ADD`, `SUB`, `AND`, `OR`).
+* `alu_src` — Selects between register operand (`RT`) and immediate (`IR[9:2]`) for the ALU's second input.
+* `flag_we` — Updates `Z` at the end of `EXECUTE` for arithmetic/logical instructions.
+* `mem_we` — Enables synchronous writes to `DMEM` during `STORE`.
+* `wb_sel` — Selects the writeback data source (`ALU result`, `DMEM read data`, `RS`, or `IR[9:2]` immediate).
+
+## 4. Multi-Cycle Execution Stages
+
+| State | Active Operations | Next State |
+| :--- | :--- | :--- |
+| `FETCH` | Read `IMEM[PC]` into `IR` (`ir_we = 1`); increment `PC ← PC + 1`. | `DECODE` |
+| `DECODE` | Decode opcode `IR[15:12]`; extract `RD`, `RS`, `RT`, `Imm`, or `Addr`. | `EXECUTE` / `MEMORY` / `WRITEBACK` / `HALT` |
+| `EXECUTE` | Run ALU op (`ADD`, `ADDI`, `SUB`, `AND`, `OR`) and latch `Z` (`flag_we = 1`); or evaluate `JMP`/`JZ` to update `PC`. | `WRITEBACK` or `FETCH` |
+| `MEMORY` | Access `DMEM[Addr]` for `LOAD` (read) or `STORE` (write, `mem_we = 1`). | `WRITEBACK` (`LOAD`) / `FETCH` (`STORE`) |
+| `WRITEBACK` | Write selected result into `R[d]` (`reg_we = 1`). | `FETCH` |
+| `HALT` | Freeze `PC` and disable all write-enable signals. | `HALT` |
+
+## 5. Control Path for `M-Type` Instructions
+Because `IR[11:10]` holds the destination register for `LOAD` and the source register for `STORE`, the register bank uses `IR[11:10]` as the write index during `LOAD` writeback and as a read index during `STORE` memory access.
+
+## 6. Diagram Reference
+See `../diagrams/cpu_datapath.png` for the block-level schematic illustrating all data buses (solid lines) and FSM control/status lines (dashed lines), including the `Z`-flag feedback path to the Control Unit.
