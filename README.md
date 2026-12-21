@@ -1,36 +1,125 @@
 # 8-bit Mini CPU
 
 **Track:** VLSI · Intermediate  
-**Goal:** Design a custom 8-bit single-cycle processor with its own instruction set and run programs on it in simulation.
+**Architecture:** Single-Cycle Harvard 8-bit Processor (16-bit Fixed Instructions)  
+**Goal:** Design a custom 8-bit processor with its own instruction set and execute programs on it in RTL simulation.
 
-## Outcome
-A working 8-bit CPU with registers, an ALU, a program counter, and separate instruction/data memories, verified in simulation running hand-written and assembled programs.
+---
 
-## Architecture Specifications
+## 1. Project Overview & Outcome
+The **8-bit Mini CPU** is a custom processor designed from the instruction set level up to synthesizable Verilog HDL and simulation. It uses a **single-cycle Harvard organization** with separate instruction memory (`IMEM`) and data memory (`DMEM`), allowing instruction fetch and data access to complete without structural conflicts inside a single clock cycle.
 
-| Parameter | Specification |
-| :--- | :--- |
-| **Execution Model** | Single-cycle (combinational control) |
-| **Memory Organization** | Harvard (separate `IMEM` and `DMEM`) |
-| **Data Width** | 8 bits (`0–255` unsigned / `−128` to `+127` two's complement) |
-| **Instruction Width** | 16 bits (fixed) |
-| **General-Purpose Registers** | 4 (`R0`–`R3`), 8 bits each |
-| **Program Counter (`PC`)** | 8 bits (`0x00`–`0xFF`) |
-| **Instruction Memory (`IMEM`)** | 256 × 16 bits (ROM) |
-| **Data Memory (`DMEM`)** | 256 × 8 bits (RAM) |
-| **Instruction Set** | 12 instructions (`R`/`I`/`M`/`J` formats) |
-| **Status Flag** | Zero Flag (`Z`) |
+**Target Outcome:** A working 8-bit CPU featuring four general-purpose registers (`R0`–`R3`), an 8-bit ALU, a Zero Flag (`Z`), a program counter (`PC`), separate instruction/data memories, a combinational control unit, and a Python assembler—verified in simulation running custom programs.
 
-## Datapath Diagram
+---
+
+## 2. Architecture Specifications
+
+| Parameter | Specification | Notes |
+| :--- | :--- | :--- |
+| **Execution Model** | Single-cycle | 1 instruction per clock cycle (combinational control) |
+| **Memory Organization** | Harvard | Separate `IMEM` (ROM) and `DMEM` (RAM) |
+| **Data Width** | 8 bits | `0–255` unsigned / `−128` to `+127` two's complement |
+| **Instruction Width** | 16 bits (fixed) | `[15:0]` uniform fetch width |
+| **General-Purpose Registers** | 4 (`R0`–`R3`) | 8 bits each; encoded with 2 bits (`00`–`11`) |
+| **Program Counter (`PC`)** | 8 bits | Addresses `0x00`–`0xFF` (256 instructions) |
+| **Instruction Memory (`IMEM`)** | 256 × 16 bits | Combinational read addressed by `PC` |
+| **Data Memory (`DMEM`)** | 256 × 8 bits | Combinational read, synchronous write on `posedge clk` |
+| **Instruction Set** | 12 instructions | `R`, `I`, `M`, and `J` formats (4 opcodes reserved) |
+| **Status Flag** | Zero Flag (`Z`, 1-bit) | Updated on `ADD`, `ADDI`, `SUB`, `AND`, `OR` |
+
+---
+
+## 3. Instruction Set Architecture (12 Instructions)
+
+| Opcode | Hex | Mnemonic | Format | Operation | Updates `Z` | Description |
+| :---: | :---: | :--- | :---: | :--- | :---: | :--- |
+| `0000` | `0` | `LOADI RD, Imm` | I-Type | `R[d] ← Imm` | No | Load 8-bit immediate into `R[d]` |
+| `0001` | `1` | `LOAD RD, Addr` | M-Type | `R[d] ← DMEM[Addr]` | No | Read byte from data memory into `R[d]` |
+| `0010` | `2` | `STORE RS, Addr` | M-Type | `DMEM[Addr] ← R[s]` | No | Write `R[s]` to data memory |
+| `0011` | `3` | `MOV RD, RS` | R-Type | `R[d] ← R[s]` | No | Copy `R[s]` to `R[d]` (`RT = 00`) |
+| `0100` | `4` | `ADD RD, RS, RT` | R-Type | `R[d] ← R[s] + R[t]` | Yes | Add two registers (mod 256) |
+| `0101` | `5` | `ADDI RD, Imm` | I-Type | `R[d] ← R[d] + Imm` | Yes | Add 8-bit immediate to `R[d]` (mod 256) |
+| `0110` | `6` | `SUB RD, RS, RT` | R-Type | `R[d] ← R[s] - R[t]` | Yes | Subtract `R[t]` from `R[s]` (mod 256) |
+| `0111` | `7` | `AND RD, RS, RT` | R-Type | `R[d] ← R[s] & R[t]` | Yes | Bitwise AND |
+| `1000` | `8` | `OR RD, RS, RT` | R-Type | `R[d] ← R[s] \| R[t]` | Yes | Bitwise OR |
+| `1001` | `9` | `JMP Addr` | J-Type | `PC ← Addr` | No | Unconditional jump to absolute address |
+| `1010` | `A` | `JZ Addr` | J-Type | `if (Z) PC ← Addr` | No | Jump if Zero Flag is set |
+| `1011` | `B` | `HALT` | J-Type | `PC ← PC` | No | Freeze execution (`Addr = 0x00`) |
+
+*Opcodes `1100`–`1111` (`0xC`–`0xF`) are reserved for future expansion.*  
+*Register Encoding: `R0 = 00`, `R1 = 01`, `R2 = 10`, `R3 = 11`.*
+
+---
+
+## 4. 16-bit Instruction Encoding Formats
+
+| Format | `[15:12]` (4b) | `[11:10]` (2b) | `[9:8]` (2b) | `[7:6]` (2b) | `[5:0]` (6b) | Instructions |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **R-Type** | `OPCODE` | `RD` | `RS` | `RT` | `RESERVED (0)` | `MOV`, `ADD`, `SUB`, `AND`, `OR` |
+
+| Format | `[15:12]` (4b) | `[11:10]` (2b) | `[9:2]` (8b) | `[1:0]` (2b) | Instructions |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **I-Type** | `OPCODE` | `RD` | `IMMEDIATE` | `RESERVED (0)` | `LOADI`, `ADDI` |
+| **M-Type** | `OPCODE` | `REG (RD/RS)` | `ADDRESS` | `RESERVED (0)` | `LOAD`, `STORE` |
+
+| Format | `[15:12]` (4b) | `[11:4]` (8b) | `[3:0]` (4b) | Instructions |
+| :--- | :---: | :---: | :---: | :--- |
+| **J-Type** | `OPCODE` | `ADDRESS` | `RESERVED (0)` | `JMP`, `JZ`, `HALT` |
+
+All reserved bits are fixed to `0` by the assembler and ignored by the decoder. Symbolic jump labels are resolved in two passes (Pass 1 records instruction addresses starting at `0x00`; Pass 2 substitutes 8-bit absolute addresses).
+
+---
+
+## 5. Datapath Diagram & Control Signals
+
 ![8-bit Mini CPU Datapath](week1/diagrams/cpu_datapath.png)
 
-## Tools & Environment
-* **HDL:** Verilog
-* **Simulation & Waveforms:** Icarus Verilog (`iverilog` / `vvp`), GTKWave
+* **Solid black lines** represent data buses (`PC`, `IMEM`, `Register File`, `ALU`, `DMEM`, and `Writeback MUX`).
+* **Dashed red lines** represent control and status signals generated by or fed back into the combinational Control Unit.
+
+| Control Signal | Role |
+| :--- | :--- |
+| `pc_sel` | Selects next `PC`: `PC + 1`, jump/branch target address, or `PC` hold on `HALT` |
+| `reg_write` | Enables synchronous write into destination register `R[d]` on `posedge clk` |
+| `alu_op` | Selects active ALU operation (`ADD`, `SUB`, `AND`, `OR`) |
+| `flag_we` | Updates the `Z` flag register on arithmetic/logical instructions |
+| `mem_write` | Enables synchronous write to `DMEM` during `STORE` |
+| `wb_sel` | Selects writeback source: `ALU Result`, `DMEM Read Data`, or `Immediate` |
+
+---
+
+## 6. Reference Program: Sum of Integers 1 to 10 (`add_1_to_10.asm`)
+
+Computes `1 + 2 + … + 10 = 55` (`0x37`). Uses `ADDI R1, 255` (`0xFF`, equivalent to `−1` in 8-bit two's complement modulo 256) to decrement the counter and update the Zero Flag (`Z`).
+
+| Addr | Label | Assembly | Binary (`[15:0]`) | Hex | Action |
+| :---: | :---: | :--- | :--- | :---: | :--- |
+| `0x00` | — | `LOADI R0, 0` | `0000 00 00000000 00` | `0x0000` | `R0 = 0` (accumulator) |
+| `0x01` | — | `LOADI R1, 10` | `0000 01 00001010 00` | `0x0428` | `R1 = 10` (counter) |
+| `0x02` | `LOOP:` | `ADD R0, R0, R1` | `0100 00 00 01 000000` | `0x4040` | `R0 = R0 + R1` |
+| `0x03` | — | `ADDI R1, 255` | `0101 01 11111111 00` | `0x57FC` | `R1 = (R1 + 255) mod 256`, sets `Z` |
+| `0x04` | — | `JZ END` | `1010 00000110 0000` | `0xA060` | If `Z == 1`, jump to `0x06` |
+| `0x05` | — | `JMP LOOP` | `1001 00000010 0000` | `0x9020` | Jump to `0x02` |
+| `0x06` | `END:` | `HALT` | `1011 00000000 0000` | `0xB000` | Stop; final `R0 = 55 (0x37)` |
+
+On iteration 10: `R0 = 54 + 1 = 55 (0x37)`, `R1 = (1 + 255) mod 256 = 0`, `Z = 1`, `JZ END` branches to `0x06`, and `HALT` stops execution.
+
+---
+
+## 7. Tools & Simulation Setup
+* **HDL & Simulation:** Verilog, Icarus Verilog (`iverilog` / `vvp`), GTKWave
 * **Synthesis (optional):** Yosys
 * **Assembler:** Python
+* **Reference / Practice:** HDLBits, Icarus Verilog documentation
+* **Simulator options:**
+  * **Ubuntu / WSL:** `sudo apt install iverilog gtkwave yosys`
+  * **Windows:** OSS CAD Suite (`windows-x64`) → run `start.bat`
+  * **macOS:** `brew install icarus-verilog yosys`
+  * **Browser:** EDA Playground (Icarus Verilog + Open EPWave after run)
 
-## Repository Structure
+---
+## 8. Repository Structure
 
 ```text
 .
@@ -45,3 +134,24 @@ A working 8-bit CPU with registers, an ALU, a program counter, and separate inst
     │   └── Datapath_Explanation.md
     └── programs/
         └── add_1_to_10.asm
+```
+
+---
+
+## 9. Project Roadmap
+
+* **Week 1 — Design the Instruction Set (Completed)**
+  * [`week1/README.md`](week1/README.md) — Week 1 summary
+  * [`week1/docs/ISA_Design.md`](week1/docs/ISA_Design.md) — Full 12-instruction ISA, register organization, `Z` flag semantics, and trade-offs
+  * [`week1/docs/Instruction_Encoding.md`](week1/docs/Instruction_Encoding.md) — Bit positions, reserved-bit policy, binary examples, and two-pass label resolution
+  * [`week1/docs/Datapath_Explanation.md`](week1/docs/Datapath_Explanation.md) — Single-cycle functional units, control signals, and execution flow
+  * [`week1/diagrams/cpu_datapath.png`](week1/diagrams/cpu_datapath.png) — CPU datapath schematic
+  * [`week1/programs/add_1_to_10.asm`](week1/programs/add_1_to_10.asm) — Hand-written sum 1–10 assembly program
+* **Week 2 — Datapath Blocks**
+  * Implement register file, ALU, `PC`, `IMEM`, and `DMEM` in Verilog; load programs via `$readmemh`.
+* **Week 3 — Control Unit & First Program**
+  * Integrate the combinational control unit, run `add_1_to_10`, and verify `PC`/register waveforms in GTKWave.
+* **Week 4 — Assembler & Demo**
+  * Build a Python assembler (two-pass label resolution) and run an end-to-end simulation demo.
+
+---
