@@ -2,105 +2,133 @@
 
 ## 1. Introduction
 
-The datapath is the part of a processor responsible for processing data and executing instructions.
+The datapath is the part of a processor responsible for transferring and processing data during instruction execution.
 
-The proposed 8-bit Mini CPU consists of a register bank, Arithmetic Logic Unit (ALU), Program Counter, instruction memory, data memory, instruction decoder, and control unit.
+The proposed 8-bit Mini CPU consists of a Program Counter, instruction memory, Instruction Register, register bank, Arithmetic Logic Unit, data memory, control unit, and status flag.
 
-These components work together to fetch, decode, and execute instructions.
+Each component performs a specific function during the instruction execution process.
 
-## 2. Main Functional Units
+## 2. Functional Units
 
 ### 2.1 Program Counter (PC)
 
-The Program Counter is an 8-bit register that stores the address of the next instruction to be executed.
+The Program Counter is an 8-bit register that stores the address of the next instruction.
 
-Under normal operation, the PC increments by one after each instruction fetch. For jump instructions, it loads the specified target address.
+During normal execution, the PC increments by one. For jump instructions, the target address is loaded into the PC.
 
 ### 2.2 Instruction Memory
 
 Instruction memory stores the program instructions.
 
-- Width: 16 bits
-- Address width: 8 bits
 - Capacity: 256 instructions
+- Word width: 16 bits
+- Address width: 8 bits
 
-The Program Counter provides the address used to retrieve the next instruction.
+The Program Counter provides the address used to fetch the next instruction.
 
 ### 2.3 Instruction Register (IR)
 
-The Instruction Register stores the currently fetched 16-bit instruction.
+The Instruction Register is a 16-bit register that stores the fetched instruction.
 
-Its contents are passed to the instruction decoder for opcode and operand identification.
+Its contents are supplied to the control unit for opcode decoding and operand selection.
 
 ### 2.4 Register Bank
 
 The register bank contains four general-purpose registers.
 
-- Number of registers: 4
+- Register count: 4
 - Register width: 8 bits
-- Register identifiers: R0–R3
+- Register identifiers: R0, R1, R2, R3
 
-It stores operands and intermediate results required during instruction execution.
+The register bank provides operand values to the ALU and stores the results of register-based operations.
+
+The datapath requires two register read paths and one register write path for register-based arithmetic instructions.
 
 ### 2.5 Arithmetic Logic Unit (ALU)
 
-The ALU performs arithmetic and logical operations.
+The ALU performs arithmetic and logical operations on 8-bit operands.
 
-Supported operations include:
+Supported operations:
 
-- Addition
-- Subtraction
-- Bitwise AND
-- Bitwise OR
+- ADD
+- SUB
+- AND
+- OR
 
-The ALU produces an 8-bit result and updates the Zero Flag when the result is zero.
+The ALU generates an 8-bit result. The Zero Flag is updated according to the result of arithmetic and logical operations.
 
 ### 2.6 Data Memory
 
-Data memory stores values used by the program.
+Data memory stores program data and intermediate values.
 
-- Data width: 8 bits
-- Address width: 8 bits
 - Capacity: 256 bytes
+- Word width: 8 bits
+- Address width: 8 bits
 
-LOAD reads data from memory into a register, while STORE writes register data into memory.
+LOAD transfers data from memory to a register, while STORE transfers data from a register to memory.
 
 ### 2.7 Control Unit
 
-The control unit decodes the instruction opcode and generates the control signals required to operate the processor.
+The control unit decodes the opcode stored in the Instruction Register and generates the required control signals.
 
-It controls register selection, ALU operations, memory access, register write enable, and Program Counter updates.
+Its responsibilities include:
+
+- Register selection and write enable.
+- ALU operation selection.
+- Data memory read and write control.
+- Immediate value selection.
+- Program Counter update.
+- HALT control.
 
 ### 2.8 Zero Flag
 
 The Zero Flag is a one-bit status register.
 
-It is set to 1 when the result of an arithmetic or logical operation is zero. Otherwise, it is cleared to 0.
+It is set when the result of an arithmetic or logical operation is zero and cleared when the result is non-zero.
 
-The JZ instruction uses this flag to perform conditional branching.
+The JZ instruction checks this flag to determine whether a conditional jump should occur.
 
-## 3. Instruction Execution Cycle
+## 3. Datapath Operation
 
-The processor executes instructions through the following stages:
+The processor operates through the following sequence:
 
-1. Instruction Fetch
-2. Instruction Decode
-3. Operand Read
-4. Execute
-5. Memory Access, when required
-6. Write Back, when required
+**1. Instruction Fetch**
 
-The cycle repeats until the HALT instruction is executed.
+The Program Counter supplies an address to instruction memory. The selected 16-bit instruction is loaded into the Instruction Register.
 
-## 4. Datapath Operation
+**2. Instruction Decode**
 
-During instruction execution, the Program Counter selects an instruction from instruction memory. The fetched instruction is stored in the Instruction Register and decoded by the control unit.
+The control unit identifies the opcode and determines the instruction format. Required register identifiers, immediate values, or memory addresses are extracted.
 
-The register bank supplies the required operands to the ALU. Depending on the instruction, the ALU performs the specified operation or the processor accesses data memory.
+**3. Operand Read**
 
-The result is written back to the destination register when required. The Program Counter is then updated to continue normal execution or transfer control to a jump address.
+The register bank provides the required source operands. Immediate instructions obtain their operands directly from the instruction fields.
 
-## 5. Architectural Summary
+**4. Execute**
+
+The ALU performs the selected arithmetic or logical operation. For control instructions, the Program Counter control logic determines the next address.
+
+**5. Memory Access**
+
+LOAD and STORE instructions access data memory using the address specified in the instruction.
+
+**6. Write Back**
+
+Results from the ALU or data memory are written into the selected destination register when required.
+
+The processor then continues execution using the updated Program Counter.
+
+## 4. Program Counter Control
+
+The Program Counter supports three operations:
+
+- Sequential execution: PC ← PC + 1.
+- Unconditional branch: PC ← Address.
+- Conditional branch: PC ← Address when Z = 1.
+
+A selection mechanism determines the next PC value according to the current instruction.
+
+## 5. Architectural Specifications
 
 | Component | Specification |
 |---|---|
@@ -115,6 +143,6 @@ The result is written back to the destination register when required. The Progra
 
 ## 6. Design Objective
 
-The datapath is designed to provide a simple and modular processor architecture.
+The datapath provides the hardware structure required to execute the defined instruction set.
 
-Each functional unit has a defined responsibility, making the design suitable for implementation using Verilog HDL and subsequent functional simulation.
+The modular organisation of the processor allows individual functional units to be developed, tested, and integrated during Verilog RTL implementation.
