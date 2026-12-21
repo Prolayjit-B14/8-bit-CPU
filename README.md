@@ -23,7 +23,7 @@ The **8-bit Mini CPU** is a custom processor designed from the instruction set l
 | **Instruction Width** | 16 bits (fixed) | `[15:0]` uniform fetch width |
 | **General-Purpose Registers** | 4 (`R0`–`R3`) | 8 bits each; encoded with 2 bits (`00`–`11`) |
 | **Program Counter (`PC`)** | 8 bits | Addresses `0x00`–`0xFF` (256 instructions) |
-| **Instruction Memory (`IMEM`)** | 256 × 16 bits | Combinational read addressed by `PC` |
+| **Instruction Memory (`IMEM`)** | 256 × 16 bits | Combinational read addressed by `PC`; loaded via `$readmemh` |
 | **Data Memory (`DMEM`)** | 256 × 8 bits | Combinational read, synchronous write on `posedge clk` |
 | **Instruction Set** | 12 instructions | `R`, `I`, `M`, and `J` formats (4 opcodes reserved) |
 | **Status Flag** | Zero Flag (`Z`, 1-bit) | Updated on `ADD`, `ADDI`, `SUB`, `AND`, `OR` |
@@ -107,51 +107,115 @@ On iteration 10: `R0 = 54 + 1 = 55 (0x37)`, `R1 = (1 + 255) mod 256 = 0`, `Z = 1
 
 ---
 
-## 7. Tools & Simulation Setup
-* **HDL & Simulation:** Verilog, Icarus Verilog (`iverilog` / `vvp`), GTKWave
-* **Synthesis (optional):** Yosys
-* **Assembler:** Python
-* **Reference / Practice:** HDLBits, Icarus Verilog documentation
-* **Simulator options:**
-  * **Ubuntu / WSL:** `sudo apt install iverilog gtkwave yosys`
-  * **Windows:** OSS CAD Suite (`windows-x64`) → run `start.bat`
-  * **macOS:** `brew install icarus-verilog yosys`
-  * **Browser:** EDA Playground (Icarus Verilog + Open EPWave after run)
+## 7. Week 2: Datapath RTL & Unit Verification Summary
 
----
-## 8. Repository Structure
+All five standalone datapath modules were implemented in Verilog HDL and verified independently with self-checking testbenches using Icarus Verilog and GTKWave.
 
-```text
-.
-├── README.md
-└── week1/
-    ├── README.md
-    ├── diagrams/
-    │   └── cpu_datapath.png
-    ├── docs/
-    │   ├── ISA_Design.md
-    │   ├── Instruction_Encoding.md
-    │   └── Datapath_Explanation.md
-    └── programs/
-        └── add_1_to_10.asm
+| Block | RTL File | Testbench | Verification Highlights | Status |
+| :--- | :--- | :--- | :--- | :---: |
+| **Program Counter** | `week2/rtl/program_counter.v` | `week2/testbench/tb_program_counter.v` | Reset, `PC + 1`, jump to `0x06`, `HALT` hold | PASS |
+| **Instruction Memory** | `week2/rtl/instruction_memory.v` | `week2/testbench/tb_instruction_memory.v` | `$readmemh` load of `memory/program.hex` (`0x00`–`0x06`) | PASS |
+| **Register File** | `week2/rtl/register_file.v` | `week2/testbench/tb_register_file.v` | Reset, write-enable gating, dual-port reads (`R0`–`R3`) | PASS |
+| **ALU** | `week2/rtl/alu.v` | `week2/testbench/tb_alu.v` | `ADD`, `ADDI` wraparound, `SUB`, `AND`, `OR`, `Z` flag | PASS |
+| **Data Memory** | `week2/rtl/data_memory.v` | `week2/testbench/tb_data_memory.v` | Zero init, sync write, write-enable gating, async read | PASS |
+
+### Quick Run (Week 2 Unit Tests)
+
+```bash
+cd week2
+mkdir -p simulation
+
+iverilog -o tb_pc.out rtl/program_counter.v testbench/tb_program_counter.v && vvp tb_pc.out
+iverilog -o tb_imem.out rtl/instruction_memory.v testbench/tb_instruction_memory.v && vvp tb_imem.out
+iverilog -o tb_reg.out rtl/register_file.v testbench/tb_register_file.v && vvp tb_reg.out
+iverilog -o tb_alu.out rtl/alu.v testbench/tb_alu.v && vvp tb_alu.out
+iverilog -o tb_dmem.out rtl/data_memory.v testbench/tb_data_memory.v && vvp tb_dmem.out
 ```
 
 ---
 
-## 9. Project Roadmap
+## 8. Tools & Simulation Setup
+* **HDL & Simulation:** Verilog, Icarus Verilog (`iverilog` / `vvp`), GTKWave
+* **Synthesis (optional):** Yosys
+* **Assembler:** Python (planned for Week 4)
+* **Reference / Practice:** HDLBits, Icarus Verilog documentation
 
-* **Week 1 — Design the Instruction Set (Completed)**
+**Simulator options:**
+* **Ubuntu / WSL:** `sudo apt install iverilog gtkwave yosys`
+* **Windows:** OSS CAD Suite (`windows-x64`) → run `start.bat`
+* **macOS:** `brew install icarus-verilog yosys`
+* **Browser:** EDA Playground (Icarus Verilog + Open EPWave after run)
+
+---
+
+## 9. Repository Structure
+
+```text
+.
+├── README.md
+├── week1/
+│   ├── README.md
+│   ├── diagrams/
+│   │   └── cpu_datapath.png
+│   ├── docs/
+│   │   ├── ISA_Design.md
+│   │   ├── Instruction_Encoding.md
+│   │   └── Datapath_Explanation.md
+│   └── programs/
+│       └── add_1_to_10.asm
+└── week2/
+    ├── README.md
+    ├── rtl/
+    │   ├── program_counter.v
+    │   ├── instruction_memory.v
+    │   ├── register_file.v
+    │   ├── alu.v
+    │   └── data_memory.v
+    ├── testbench/
+    │   ├── tb_program_counter.v
+    │   ├── tb_instruction_memory.v
+    │   ├── tb_register_file.v
+    │   ├── tb_alu.v
+    │   └── tb_data_memory.v
+    ├── memory/
+    │   └── program.hex
+    ├── simulation/
+    │   ├── program_counter.vcd
+    │   ├── instruction_memory.vcd
+    │   ├── register_file.vcd
+    │   ├── alu.vcd
+    │   └── data_memory.vcd
+    └── screenshots/
+        ├── program_counter_test.png
+        ├── instruction_memory_test.png
+        ├── register_file_test.png
+        ├── alu_test.png
+        └── data_memory_test.png
+```
+
+---
+
+## 10. Project Roadmap
+
+* **Week 1 — Design the Instruction Set (Approved · 100/100)**
   * [`week1/README.md`](week1/README.md) — Week 1 summary
   * [`week1/docs/ISA_Design.md`](week1/docs/ISA_Design.md) — Full 12-instruction ISA, register organization, `Z` flag semantics, and trade-offs
   * [`week1/docs/Instruction_Encoding.md`](week1/docs/Instruction_Encoding.md) — Bit positions, reserved-bit policy, binary examples, and two-pass label resolution
   * [`week1/docs/Datapath_Explanation.md`](week1/docs/Datapath_Explanation.md) — Single-cycle functional units, control signals, and execution flow
   * [`week1/diagrams/cpu_datapath.png`](week1/diagrams/cpu_datapath.png) — CPU datapath schematic
   * [`week1/programs/add_1_to_10.asm`](week1/programs/add_1_to_10.asm) — Hand-written sum 1–10 assembly program
-* **Week 2 — Datapath Blocks**
-  * Implement register file, ALU, `PC`, `IMEM`, and `DMEM` in Verilog; load programs via `$readmemh`.
-* **Week 3 — Control Unit & First Program**
-  * Integrate the combinational control unit, run `add_1_to_10`, and verify `PC`/register waveforms in GTKWave.
-* **Week 4 — Assembler & Demo**
-  * Build a Python assembler (two-pass label resolution) and run an end-to-end simulation demo.
+* **Week 2 — Datapath Blocks (Completed)**
+  * [`week2/README.md`](week2/README.md) — Week 2 overview, run commands, and waveform screenshots
+  * Standalone Verilog RTL for `program_counter`, `instruction_memory` (`$readmemh`), `register_file`, `alu`, and `data_memory` with passing unit testbenches
+* **Week 3 — Control Unit & First Program (Upcoming)**
+  * Integrate the combinational control unit, wire all five datapath blocks into the top-level single-cycle CPU, run `add_1_to_10`, and verify `PC`/register waveforms in GTKWave
+* **Week 4 — Assembler & Demo (Upcoming)**
+  * Build a Python assembler (two-pass label resolution) and run an end-to-end simulation demo
 
 ---
+
+## 11. Optional Extensions (Go Further)
+
+* Add `CALL`/`RET` with a stack pointer and write a program using a subroutine.
+* Convert the single-cycle design into a 2- or 3-stage pipeline with branch hazard handling.
+* Add a memory-mapped output port and print results through a UART TX module.
