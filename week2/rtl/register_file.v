@@ -1,33 +1,28 @@
-
 module register_file (
-    input wire clk,
-    input wire reset,
-    input wire reg_write,
-
-    input wire [1:0] read_addr1,
-    input wire [1:0] read_addr2,
-    input wire [1:0] write_addr,
-
-    input wire [7:0] write_data,
-
-    output wire [7:0] read_data1,
-    output wire [7:0] read_data2
+    input  wire       clk,
+    input  wire       rst,
+    input  wire       reg_write,
+    input  wire [1:0] rd_addr,
+    input  wire [1:0] rs_addr,
+    input  wire [1:0] rt_addr,
+    input  wire [7:0] wdata,
+    output wire [7:0] rs_data,
+    output wire [7:0] rt_data
 );
-
-    reg [7:0] registers [0:3];
+    reg [7:0] regs [0:3];
     integer i;
 
-    always @(posedge clk or posedge reset) begin
-        if (reset) begin
+    // Combinational reads
+    assign rs_data = regs[rs_addr];
+    assign rt_data = regs[rt_addr];
+
+    // Synchronous write with active-high reset
+    always @(posedge clk or posedge rst) begin
+        if (rst) begin
             for (i = 0; i < 4; i = i + 1)
-                registers[i] <= 8'b0;
-        end
-        else if (reg_write) begin
-            registers[write_addr] <= write_data;
+                regs[i] <= 8'h00;
+        end else if (reg_write) begin
+            regs[rd_addr] <= wdata;
         end
     end
-
-    assign read_data1 = registers[read_addr1];
-    assign read_data2 = registers[read_addr2];
-
 endmodule
