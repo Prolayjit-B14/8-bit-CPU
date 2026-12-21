@@ -1,77 +1,63 @@
 # 8-bit Mini CPU — Week 3: Control Unit & Full CPU Integration
 
-## 1. Overview
-Week 3 integrates all five standalone datapath modules from Week 2 with a **combinational Control Unit** (`control_unit.v`) and a **1-bit Zero Flag (`Z`) register** inside a single-cycle top-level processor (`cpu_top.v`).
+![Week](https://img.shields.io/badge/Week-3-blue)
+![Phase](https://img.shields.io/badge/Phase-Integration%20%26%20Program%20Run-informational)
+![Simulator](https://img.shields.io/badge/Simulator-Icarus%20Verilog%20%7C%20GTKWave-success)
 
-The completed CPU executes the `add_1_to_10.asm` program loaded from `memory/program.hex` via `$readmemh`, computing the sum of integers from 1 to 10 (`R0 = 55 = 0x37`) and halting cleanly when `R1` wraps to `0` (`Z = 1`).
+Combinational Control Unit (`control_unit.v`) and top-level single-cycle CPU (`cpu_top.v`) integrating all five Week 2 datapath blocks to execute `add_1_to_10.asm` (`R0 = 55 = 0x37`).
 
 ---
 
-## 2. Folder Structure
+## 1. Overview
+Week 3 connects the five datapath modules with a combinational opcode decoder and a registered 1-bit Zero Flag (`Z`), then simulates the complete processor executing `memory/program.hex` until `HALT`.
+
+---
+
+## 2. Directory Structure
 
 ```text
 week3/
 ├── README.md
 ├── rtl/
-│   ├── program_counter.v      # From Week 2
-│   ├── instruction_memory.v   # From Week 2 ($readmemh)
-│   ├── register_file.v        # From Week 2
-│   ├── alu.v                  # From Week 2
-│   ├── data_memory.v          # From Week 2
-│   ├── control_unit.v         # NEW: Combinational opcode decoder
-│   └── cpu_top.v              # NEW: Top-level single-cycle CPU
+│   ├── program_counter.v
+│   ├── instruction_memory.v
+│   ├── register_file.v
+│   ├── alu.v
+│   ├── data_memory.v
+│   ├── control_unit.v
+│   └── cpu_top.v
 ├── testbench/
-│   └── tb_cpu_top.v           # NEW: End-to-end simulation & assertions
+│   └── tb_cpu_top.v
 ├── memory/
-│   └── program.hex            # 7-word 16-bit add_1_to_10 machine code
+│   └── program.hex
 ├── simulation/
-│   └── cpu_top.vcd            # VCD waveform dump
+│   └── cpu_top.vcd
 └── screenshots/
-    └── cpu_top_wave.png       # GTKWave/EPWave trace of PC, R0, R1, Z, halted
+    └── cpu_top_wave.png
 ```
 
 ---
 
-## 3. Control Unit Signal Table (`rtl/control_unit.v`)
-
-Decodes `opcode = instr[15:12]` and the registered Zero Flag (`z_flag_reg`) into datapath control signals:
+## 3. Deliverables & Control Signal Table
 
 | Opcode | Instruction | `pc_sel` | `reg_write` | `alu_src` | `alu_op` | `flag_we` | `mem_write` | `wb_sel` | `use_rd_as_rs` | `halted` |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `4'h0` | `LOADI RD, Imm` | `00` | `1` | `0` | `00` | `0` | `0` | `10` | `0` | `0` |
-| `4'h1` | `LOAD RD, Addr` | `00` | `1` | `0` | `00` | `0` | `0` | `01` | `0` | `0` |
-| `4'h2` | `STORE RS, Addr` | `00` | `0` | `0` | `00` | `0` | `1` | `00` | `1` | `0` |
-| `4'h3` | `MOV RD, RS` | `00` | `1` | `0` | `00` | `0` | `0` | `11` | `0` | `0` |
-| `4'h4` | `ADD RD, RS, RT` | `00` | `1` | `0` | `00` | `1` | `0` | `00` | `0` | `0` |
-| `4'h5` | `ADDI RD, Imm` | `00` | `1` | `1` | `00` | `1` | `0` | `00` | `1` | `0` |
-| `4'h6` | `SUB RD, RS, RT` | `00` | `1` | `0` | `01` | `1` | `0` | `00` | `0` | `0` |
-| `4'h7` | `AND RD, RS, RT` | `00` | `1` | `0` | `10` | `1` | `0` | `00` | `0` | `0` |
-| `4'h8` | `OR RD, RS, RT` | `00` | `1` | `0` | `11` | `1` | `0` | `00` | `0` | `0` |
-| `4'h9` | `JMP Addr` | `01` | `0` | `0` | `00` | `0` | `0` | `00` | `0` | `0` |
-| `4'hA` | `JZ Addr` | `01` if `Z=1`, else `00` | `0` | `0` | `00` | `0` | `0` | `00` | `0` | `0` |
+| `4'h0` | `LOADI` | `00` | `1` | `0` | `00` | `0` | `0` | `10` | `0` | `0` |
+| `4'h1` | `LOAD` | `00` | `1` | `0` | `00` | `0` | `0` | `01` | `0` | `0` |
+| `4'h2` | `STORE` | `00` | `0` | `0` | `00` | `0` | `1` | `00` | `1` | `0` |
+| `4'h3` | `MOV` | `00` | `1` | `0` | `00` | `0` | `0` | `11` | `0` | `0` |
+| `4'h4` | `ADD` | `00` | `1` | `0` | `00` | `1` | `0` | `00` | `0` | `0` |
+| `4'h5` | `ADDI` | `00` | `1` | `1` | `00` | `1` | `0` | `00` | `1` | `0` |
+| `4'h6` | `SUB` | `00` | `1` | `0` | `01` | `1` | `0` | `00` | `0` | `0` |
+| `4'h7` | `AND` | `00` | `1` | `0` | `10` | `1` | `0` | `00` | `0` | `0` |
+| `4'h8` | `OR` | `00` | `1` | `0` | `11` | `1` | `0` | `00` | `0` | `0` |
+| `4'h9` | `JMP` | `01` | `0` | `0` | `00` | `0` | `0` | `00` | `0` | `0` |
+| `4'hA` | `JZ` | `01` if `Z=1` | `0` | `0` | `00` | `0` | `0` | `00` | `0` | `0` |
 | `4'hB` | `HALT` | `10` | `0` | `0` | `00` | `0` | `0` | `00` | `0` | `1` |
 
-* **`pc_sel`:** `00` = `PC + 1`, `01` = jump target (`instr[11:4]`), `10` = hold (`HALT`)
-* **`wb_sel`:** `00` = ALU result, `01` = `DMEM` read data, `10` = immediate (`instr[9:2]`), `11` = `rs_data` (`MOV`)
-
 ---
 
-## 4. Test Program (`memory/program.hex`)
-
-| Addr | Assembly | 16-bit Hex | Operation |
-| :---: | :--- | :---: | :--- |
-| `0x00` | `LOADI R0, 0` | `0000` | Initialize accumulator `R0 = 0` |
-| `0x01` | `LOADI R1, 10` | `0428` | Initialize loop counter `R1 = 10` |
-| `0x02` | `ADD R0, R0, R1` | `4040` | `R0 = R0 + R1` |
-| `0x03` | `ADDI R1, 255` | `57FC` | Decrement `R1` mod 256 (`-1`), update `Z` |
-| `0x04` | `JZ END` (`0x06`) | `A060` | Exit loop when `Z == 1` |
-| `0x05` | `JMP LOOP` (`0x02`) | `9020` | Repeat loop |
-| `0x06` | `HALT` | `B000` | Stop execution (`R0 = 55 = 0x37`) |
-
----
-
-## 5. How to Simulate (Icarus Verilog & GTKWave)
-
+## 4. How to Run / Verify
 Run from inside `week3/`:
 
 ```bash
@@ -80,17 +66,14 @@ iverilog -o cpu.out rtl/*.v testbench/tb_cpu_top.v && vvp cpu.out
 gtkwave simulation/cpu_top.vcd &
 ```
 
-### Expected Final Check
-* `PC` halts at `0x06` (`INSTR = B000`)
-* `R0 = 55 (0x37)`
-* `R1 = 0 (0x00)`
-* `Z = 1`
-* `halted = 1`
+### Expected Final State
+* `PC = 0x06` (`INSTR = 0xB000`)
+* `R0 = 55 (0x37)`, `R1 = 0 (0x00)`, `Z = 1`, `halted = 1`
 * Console output prints `PASS: add_1_to_10 completed ... (R0 = 55 / 0x37)`
 
 ---
 
-## 6. Waveform Screenshot
+## 5. Verification Results / Waveforms
 
 ![CPU Top-Level Simulation Waveform](screenshots/cpu_top_wave.png)
 
@@ -98,5 +81,5 @@ gtkwave simulation/cpu_top.vcd &
 
 ---
 
-## 7. Next Step (Week 4)
-Build a two-pass Python assembler to convert `.asm` source files (with symbolic labels) directly into 16-bit `.hex` files, and run an end-to-end demo.
+## 6. Navigation
+[← Week 2](../week2/README.md) · [Repository Root](../README.md) · Week 4 (Upcoming)
