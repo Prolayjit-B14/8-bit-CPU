@@ -1,49 +1,42 @@
 # CPU Datapath Architecture
 
-**Execution Model:** Multi-cycle, Harvard memory organization  
-**Control Method:** Finite State Machine (FSM)  
+**Execution Model:** Single-cycle, Harvard memory organization  
+**Control Method:** Combinational Control Unit  
 
 ## 1. Architectural Overview
-The datapath uses separate instruction and data memories with an explicit **Instruction Register (`IR`)** to support multi-cycle execution. Separating instruction fetch, decode, execution, memory access, and writeback across discrete clock cycles allows hardware resources to be reused cleanly and maps directly onto a structured Verilog FSM for Week 2 implementation.
+The datapath follows a **single-cycle Harvard architecture** with separate instruction memory (`IMEM`) and data memory (`DMEM`). Each instruction completes fetch, decode, execute, memory access, and writeback within one clock cycle. Keeping the memories separate eliminates structural hazards between instruction fetch and `LOAD`/`STORE` operations.
 
-## 2. Core Component Specifications
+## 2. Functional Units
 
 | Component | Width / Capacity | Function |
 | :--- | :---: | :--- |
-| Program Counter (`PC`) | 8-bit | Holds the address of the next instruction (`0x00`–`0xFF`). |
-| Instruction Memory (`IMEM`) | 256 × 16-bit | Stores assembled machine instructions addressed by `PC`. |
-| Instruction Register (`IR`) | 16-bit | Latches the fetched instruction for decoding across states. |
-| Register Bank (`RF`) | 4 × 8-bit | General-purpose registers `R0`–`R3`. |
-| Arithmetic Logic Unit (`ALU`) | 8-bit | Executes `ADD`, `ADDI`, `SUB`, `AND`, and `OR`. |
-| Data Memory (`DMEM`) | 256 × 8-bit | Read/write byte storage accessed by `LOAD` and `STORE`. |
-| Zero Flag (`Z`) | 1-bit | Latched status bit asserted when ALU output equals `8'h00`. |
-| Control Unit (`FSM`) | — | Decodes `IR[15:12]` and drives cycle-by-cycle control signals. |
+| Program Counter (`PC`) | 8-bit | Holds the address of the current instruction (`0x00`–`0xFF`). |
+| `+1` Adder & Next-PC `MUX` | 8-bit | Computes `PC + 1` and selects between sequential execution and branch target (`JMP`/`JZ`). |
+| Instruction ROM (`IMEM`) | 256 × 16-bit | Outputs the 16-bit instruction combinationally at address `PC`. |
+| Register File (`R0`–`R3`) | 4 × 8-bit | Two combinational read ports (`A`, `B`) and one synchronous write port. |
+| Arithmetic Logic Unit (`ALU`) | 8-bit | Executes `ADD`, `ADDI`, `SUB`, `AND`, and `OR` on 8-bit operands. |
+| Flags Register | `Z` (1-bit active) | Latches the Zero Flag on `posedge clk` when `flag_we = 1` (optional `C` bit reserved for future carry/overflow support). |
+| Data RAM (`DMEM`) | 256 × 8-bit | Combinational read for `LOAD`; synchronous write on `posedge clk` for `STORE`. |
+| Writeback `MUX` | 8-bit (3-to-1) | Selects `ALU Result`, `DMEM Read Data`, or `Immediate` for writeback into `R[d]`. |
+| Control Unit | Combinational | Decodes `opcode` (`[15:12]`) and `Z` flag feedback to drive all control signals. |
 
 ## 3. Control Signals
-The Control Unit FSM coordinates datapath transfers via the following signals:
 
-* `pc_we` / `pc_sel` — Enables `PC` updates and selects between `PC + 1` (sequential) and `IR[11:4]` (branch target).
-* `ir_we` — Latches the output of `IMEM` into `IR` during `FETCH`.
-* `reg_we` — Enables synchronous writeback into the register selected by `IR[11:10]`.
-* `alu_op` — Selects the active ALU function (`ADD`, `SUB`, `AND`, `OR`).
-* `alu_src` — Selects between register operand (`RT`) and immediate (`IR[9:2]`) for the ALU's second input.
-* `flag_we` — Updates `Z` at the end of `EXECUTE` for arithmetic/logical instructions.
-* `mem_we` — Enables synchronous writes to `DMEM` during `STORE`.
-* `wb_sel` — Selects the writeback data source (`ALU result`, `DMEM read data`, `RS`, or `IR[9:2]` immediate).
+| Signal | Width | Role |
+| :--- | :---: | :--- |
+| `pc_sel` | 1-bit (or 2-bit w/ `HALT`) | Selects next `PC`: `PC + 1`, jump/branch target address, or `PC` hold on `HALT`. |
+| `reg_write` | 1-bit | Enables synchronous writeback into destination register `R[d]`. |
+| `alu_op` | 3-bit | Selects the ALU operation (`ADD`, `SUB`, `AND`, `OR`). |
+| `flag_we` | 1-bit | Updates the `Z` flag register for arithmetic/logical instructions. |
+| `mem_write` | 1-bit | Enables synchronous writes to `DMEM` during `STORE`. |
+| `wb_sel` | 2-bit | Selects writeback source: `ALU Result`, `DMEM Read Data`, or `Immediate`. |
 
-## 4. Multi-Cycle Execution Stages
+## 4. Single-Cycle Execution Flow
+1. **Fetch:** `PC` addresses `IMEM`, which outputs the 16-bit instruction immediately.
+2. **Decode:** `opcode` (`[15:12]`) drives the Control Unit; register indices read `A` and `B` from the Register File.
+3. **Execute:** The ALU computes the result (using `RT` or `Immediate`) and generates the next `Z` value.
+4. **Memory Access:** `LOAD` reads `DMEM[Addr]` combinationally; `STORE` presents `B` (`R[s]`) as write data.
+5. **Writeback & PC Update (on `posedge clk`):** The selected result latches into `R[d]` (if `reg_write = 1`), `DMEM[Addr]` updates (if `mem_write = 1`), `Z` updates (if `flag_we = 1`), and `PC` moves to `PC + 1`, branch target, or holds on `HALT`.
 
-| State | Active Operations | Next State |
-| :--- | :--- | :--- |
-| `FETCH` | Read `IMEM[PC]` into `IR` (`ir_we = 1`); increment `PC ← PC + 1`. | `DECODE` |
-| `DECODE` | Decode opcode `IR[15:12]`; extract `RD`, `RS`, `RT`, `Imm`, or `Addr`. | `EXECUTE` / `MEMORY` / `WRITEBACK` / `HALT` |
-| `EXECUTE` | Run ALU op (`ADD`, `ADDI`, `SUB`, `AND`, `OR`) and latch `Z` (`flag_we = 1`); or evaluate `JMP`/`JZ` to update `PC`. | `WRITEBACK` or `FETCH` |
-| `MEMORY` | Access `DMEM[Addr]` for `LOAD` (read) or `STORE` (write, `mem_we = 1`). | `WRITEBACK` (`LOAD`) / `FETCH` (`STORE`) |
-| `WRITEBACK` | Write selected result into `R[d]` (`reg_we = 1`). | `FETCH` |
-| `HALT` | Freeze `PC` and disable all write-enable signals. | `HALT` |
-
-## 5. Control Path for `M-Type` Instructions
-Because `IR[11:10]` holds the destination register for `LOAD` and the source register for `STORE`, the register bank uses `IR[11:10]` as the write index during `LOAD` writeback and as a read index during `STORE` memory access.
-
-## 6. Diagram Reference
-See `../diagrams/cpu_datapath.png` for the block-level schematic illustrating all data buses (solid lines) and FSM control/status lines (dashed lines), including the `Z`-flag feedback path to the Control Unit.
+## 5. Diagram Reference
+See `../diagrams/cpu_datapath.png` for the block schematic showing data buses (solid black lines) and control/status lines (dashed red lines), including `Z` flag feedback to the Control Unit.
