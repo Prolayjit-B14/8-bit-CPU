@@ -80,12 +80,15 @@ All reserved bits are fixed to `0` by the assembler and ignored by the decoder. 
 
 | Control Signal | Role |
 | :--- | :--- |
-| `pc_sel` | Selects next `PC`: `PC + 1`, jump/branch target address, or `PC` hold on `HALT` |
+| `pc_sel` | Selects next `PC`: `PC + 1` (`00`), jump/branch target address (`01`), or `PC` hold on `HALT` (`10`) |
 | `reg_write` | Enables synchronous write into destination register `R[d]` on `posedge clk` |
+| `alu_src` | Selects ALU operand B: `rt_data` (`0`) or 8-bit immediate (`1`, for `ADDI`) |
 | `alu_op` | Selects active ALU operation (`ADD`, `SUB`, `AND`, `OR`) |
 | `flag_we` | Updates the `Z` flag register on arithmetic/logical instructions |
 | `mem_write` | Enables synchronous write to `DMEM` during `STORE` |
-| `wb_sel` | Selects writeback source: `ALU Result`, `DMEM Read Data`, or `Immediate` |
+| `wb_sel` | Selects writeback source: `ALU Result` (`00`), `DMEM Read Data` (`01`), `Immediate` (`10`), or `rs_data` (`11`, for `MOV`) |
+| `use_rd_as_rs` | Selects `R[rd]` as source operand for `ADDI` and `STORE` |
+| `halted` | Asserted high when executing `HALT` (`0xB`) |
 
 ---
 
@@ -109,7 +112,7 @@ On iteration 10: `R0 = 54 + 1 = 55 (0x37)`, `R1 = (1 + 255) mod 256 = 0`, `Z = 1
 
 ## 7. Week 2: Datapath RTL & Unit Verification Summary
 
-All five standalone datapath modules were implemented in Verilog HDL and verified independently with self-checking testbenches using Icarus Verilog and GTKWave.
+All five standalone datapath modules were implemented in Verilog HDL and verified independently with self-checking testbenches using Icarus Verilog and GTKWave/EPWave.
 
 | Block | RTL File | Testbench | Verification Highlights | Status |
 | :--- | :--- | :--- | :--- | :---: |
@@ -119,22 +122,37 @@ All five standalone datapath modules were implemented in Verilog HDL and verifie
 | **ALU** | `week2/rtl/alu.v` | `week2/testbench/tb_alu.v` | `ADD`, `ADDI` wraparound, `SUB`, `AND`, `OR`, `Z` flag | PASS |
 | **Data Memory** | `week2/rtl/data_memory.v` | `week2/testbench/tb_data_memory.v` | Zero init, sync write, write-enable gating, async read | PASS |
 
-### Quick Run (Week 2 Unit Tests)
+---
+
+## 8. Week 3: Control Unit & Full CPU Integration
+
+All five Week 2 datapath blocks were wired together with the new combinational **Control Unit** (`control_unit.v`) and **1-bit Zero Flag register** inside `cpu_top.v`.
+
+| File | Description |
+| :--- | :--- |
+| `week3/rtl/control_unit.v` | Decodes 4-bit opcode (`instr[15:12]`) and `z_flag_reg` into control signals |
+| `week3/rtl/cpu_top.v` | Single-cycle top-level CPU integrating PC, IMEM, CU, RF, ALU, and DMEM |
+| `week3/testbench/tb_cpu_top.v` | Executes `add_1_to_10` from `memory/program.hex` and asserts `R0 = 55 (0x37)`, `R1 = 0`, `Z = 1`, `halted = 1` |
+
+### Quick Run (Week 3 Top-Level Simulation)
 
 ```bash
-cd week2
+cd week3
 mkdir -p simulation
-
-iverilog -o tb_pc.out rtl/program_counter.v testbench/tb_program_counter.v && vvp tb_pc.out
-iverilog -o tb_imem.out rtl/instruction_memory.v testbench/tb_instruction_memory.v && vvp tb_imem.out
-iverilog -o tb_reg.out rtl/register_file.v testbench/tb_register_file.v && vvp tb_reg.out
-iverilog -o tb_alu.out rtl/alu.v testbench/tb_alu.v && vvp tb_alu.out
-iverilog -o tb_dmem.out rtl/data_memory.v testbench/tb_data_memory.v && vvp tb_dmem.out
+iverilog -o cpu.out rtl/*.v testbench/tb_cpu_top.v && vvp cpu.out
+gtkwave simulation/cpu_top.vcd &
 ```
+
+### Expected Final State
+* `PC = 0x06` (`INSTR = 0xB000`, `HALT`)
+* `R0 = 55 (0x37)`
+* `R1 = 0 (0x00)`
+* `Z = 1`
+* `halted = 1`
 
 ---
 
-## 8. Tools & Simulation Setup
+## 9. Tools & Simulation Setup
 * **HDL & Simulation:** Verilog, Icarus Verilog (`iverilog` / `vvp`), GTKWave
 * **Synthesis (optional):** Yosys
 * **Assembler:** Python (planned for Week 4)
@@ -148,7 +166,7 @@ iverilog -o tb_dmem.out rtl/data_memory.v testbench/tb_data_memory.v && vvp tb_d
 
 ---
 
-## 9. Repository Structure
+## 10. Repository Structure
 
 ```text
 .
@@ -163,39 +181,57 @@ iverilog -o tb_dmem.out rtl/data_memory.v testbench/tb_data_memory.v && vvp tb_d
 │   │   └── Datapath_Explanation.md
 │   └── programs/
 │       └── add_1_to_10.asm
-└── week2/
+├── week2/
+│   ├── README.md
+│   ├── rtl/
+│   │   ├── program_counter.v
+│   │   ├── instruction_memory.v
+│   │   ├── register_file.v
+│   │   ├── alu.v
+│   │   └── data_memory.v
+│   ├── testbench/
+│   │   ├── tb_program_counter.v
+│   │   ├── tb_instruction_memory.v
+│   │   ├── tb_register_file.v
+│   │   ├── tb_alu.v
+│   │   └── tb_data_memory.v
+│   ├── memory/
+│   │   └── program.hex
+│   ├── simulation/
+│   │   ├── program_counter.vcd
+│   │   ├── instruction_memory.vcd
+│   │   ├── register_file.vcd
+│   │   ├── alu.vcd
+│   │   └── data_memory.vcd
+│   └── screenshots/
+│       ├── program_counter_test.png
+│       ├── instruction_memory_test.png
+│       ├── register_file_test.png
+│       ├── alu_test.png
+│       └── data_memory_test.png
+└── week3/
     ├── README.md
     ├── rtl/
     │   ├── program_counter.v
     │   ├── instruction_memory.v
     │   ├── register_file.v
     │   ├── alu.v
-    │   └── data_memory.v
+    │   ├── data_memory.v
+    │   ├── control_unit.v
+    │   └── cpu_top.v
     ├── testbench/
-    │   ├── tb_program_counter.v
-    │   ├── tb_instruction_memory.v
-    │   ├── tb_register_file.v
-    │   ├── tb_alu.v
-    │   └── tb_data_memory.v
+    │   └── tb_cpu_top.v
     ├── memory/
     │   └── program.hex
     ├── simulation/
-    │   ├── program_counter.vcd
-    │   ├── instruction_memory.vcd
-    │   ├── register_file.vcd
-    │   ├── alu.vcd
-    │   └── data_memory.vcd
+    │   └── cpu_top.vcd
     └── screenshots/
-        ├── program_counter_test.png
-        ├── instruction_memory_test.png
-        ├── register_file_test.png
-        ├── alu_test.png
-        └── data_memory_test.png
+        └── cpu_top_wave.png
 ```
 
 ---
 
-## 10. Project Roadmap
+## 11. Project Roadmap
 
 * **Week 1 — Design the Instruction Set (Approved · 100/100)**
   * [`week1/README.md`](week1/README.md) — Week 1 summary
@@ -207,14 +243,15 @@ iverilog -o tb_dmem.out rtl/data_memory.v testbench/tb_data_memory.v && vvp tb_d
 * **Week 2 — Datapath Blocks (Completed)**
   * [`week2/README.md`](week2/README.md) — Week 2 overview, run commands, and waveform screenshots
   * Standalone Verilog RTL for `program_counter`, `instruction_memory` (`$readmemh`), `register_file`, `alu`, and `data_memory` with passing unit testbenches
-* **Week 3 — Control Unit & First Program (Upcoming)**
-  * Integrate the combinational control unit, wire all five datapath blocks into the top-level single-cycle CPU, run `add_1_to_10`, and verify `PC`/register waveforms in GTKWave
+* **Week 3 — Control Unit & First Program (Completed)**
+  * [`week3/README.md`](week3/README.md) — Control unit truth table, top-level CPU wiring, simulation results, and waveform trace
+  * Executes `add_1_to_10.asm` end-to-end (`R0 = 55 = 0x37`, `R1 = 0`, `Z = 1`, `halted = 1`)
 * **Week 4 — Assembler & Demo (Upcoming)**
   * Build a Python assembler (two-pass label resolution) and run an end-to-end simulation demo
 
 ---
 
-## 11. Optional Extensions (Go Further)
+## 12. Optional Extensions (Go Further)
 
 * Add `CALL`/`RET` with a stack pointer and write a program using a subroutine.
 * Convert the single-cycle design into a 2- or 3-stage pipeline with branch hazard handling.
