@@ -2,88 +2,116 @@
 
 ## 1. Introduction
 
-The processor uses a fixed 16-bit instruction format. Each instruction contains an opcode and the required register, immediate, or memory address fields.
+The processor uses a fixed-length 16-bit instruction format. Each instruction consists of a 4-bit opcode and additional fields containing register identifiers, immediate values, or memory addresses.
 
-The 16-bit instruction width allows the CPU to support multiple instruction types while maintaining an 8-bit data architecture.
+The instruction format is divided into four types: R-Type, I-Type, M-Type, and J-Type.
 
-## 2. Instruction Formats
+## 2. R-Type Instruction Format
 
-Four instruction formats are used.
+R-Type instructions are used for register-based arithmetic, logical, and data transfer operations.
 
-### R-Type: Register Operations
-
-Used for arithmetic, logical, and register transfer instructions.
-
-| Opcode | Destination | Source 1 | Source 2 | Reserved |
-|---|---|---|---|---|
-| 4 bits | 2 bits | 2 bits | 2 bits | 6 bits |
-
-Format: `OPCODE | RD | RS | RT | RESERVED`
-
-Instructions: ADD, SUB, AND, OR, MOV.
-
-### I-Type: Immediate Operations
-
-Used for loading constants and performing immediate arithmetic.
-
-| Opcode | Destination | Immediate | Reserved |
-|---|---|---|---|
-| 4 bits | 2 bits | 8 bits | 2 bits |
-
-Format: `OPCODE | RD | IMMEDIATE | RESERVED`
-
-Instructions: LOADI, ADDI.
-
-### M-Type: Memory Operations
-
-Used for transferring data between registers and memory.
-
-| Opcode | Register | Address | Reserved |
-|---|---|---|---|
-| 4 bits | 2 bits | 8 bits | 2 bits |
-
-Format: `OPCODE | REGISTER | ADDRESS | RESERVED`
-
-Instructions: LOAD, STORE.
-
-### J-Type: Program Control
-
-Used for changing the program execution address.
-
-| Opcode | Address | Reserved |
+| Bit Position | Field | Width |
 |---|---|---|
-| 4 bits | 8 bits | 4 bits |
+| [15:12] | Opcode | 4 bits |
+| [11:10] | Destination Register (RD) | 2 bits |
+| [9:8] | Source Register (RS) | 2 bits |
+| [7:6] | Source Register (RT) | 2 bits |
+| [5:0] | Reserved | 6 bits |
 
-Format: `OPCODE | ADDRESS | RESERVED`
+Format:
 
-Instructions: JMP, JZ, HALT.
+`OPCODE | RD | RS | RT | RESERVED`
 
-For HALT, all remaining bits are set to zero.
+Applicable instructions: MOV, ADD, SUB, AND, OR.
 
-## 3. Opcode Assignment
+For MOV, the RT field is set to `00` because only one source register is required.
+
+## 3. I-Type Instruction Format
+
+I-Type instructions support immediate data operations.
+
+| Bit Position | Field | Width |
+|---|---|---|
+| [15:12] | Opcode | 4 bits |
+| [11:10] | Destination Register (RD) | 2 bits |
+| [9:2] | Immediate Value | 8 bits |
+| [1:0] | Reserved | 2 bits |
+
+Format:
+
+`OPCODE | RD | IMMEDIATE | RESERVED`
+
+Applicable instructions: LOADI, ADDI.
+
+For LOADI, the immediate value is written directly into the destination register.
+
+For ADDI, the immediate value is added to the current contents of the destination register.
+
+## 4. M-Type Instruction Format
+
+M-Type instructions are used for data memory access.
+
+| Bit Position | Field | Width |
+|---|---|---|
+| [15:12] | Opcode | 4 bits |
+| [11:10] | Register | 2 bits |
+| [9:2] | Memory Address | 8 bits |
+| [1:0] | Reserved | 2 bits |
+
+Format:
+
+`OPCODE | REGISTER | ADDRESS | RESERVED`
+
+Applicable instructions: LOAD, STORE.
+
+For LOAD, the memory value is transferred into the selected register.
+
+For STORE, the selected register value is written to the specified memory address.
+
+## 5. J-Type Instruction Format
+
+J-Type instructions are used for program control and branching.
+
+| Bit Position | Field | Width |
+|---|---|---|
+| [15:12] | Opcode | 4 bits |
+| [11:4] | Jump Address | 8 bits |
+| [3:0] | Reserved | 4 bits |
+
+Format:
+
+`OPCODE | ADDRESS | RESERVED`
+
+Applicable instructions: JMP, JZ, HALT.
+
+JMP loads the specified address into the Program Counter.
+
+JZ loads the specified address only when the Zero Flag is set.
+
+HALT stops processor execution. Its remaining 12 bits are set to zero.
+
+## 6. Opcode Assignment
 
 Each instruction is assigned a unique 4-bit opcode.
 
-| Instruction | Opcode |
-|---|---|
-| LOADI | 0000 |
-| LOAD | 0001 |
-| STORE | 0010 |
-| MOV | 0011 |
-| ADD | 0100 |
-| ADDI | 0101 |
-| SUB | 0110 |
-| AND | 0111 |
-| OR | 1000 |
-| JMP | 1001 |
-| JZ | 1010 |
-| HALT | 1011 |
+| Instruction | Opcode | Format |
+|---|---|---|
+| LOADI | 0000 | I-Type |
+| LOAD | 0001 | M-Type |
+| STORE | 0010 | M-Type |
+| MOV | 0011 | R-Type |
+| ADD | 0100 | R-Type |
+| ADDI | 0101 | I-Type |
+| SUB | 0110 | R-Type |
+| AND | 0111 | R-Type |
+| OR | 1000 | R-Type |
+| JMP | 1001 | J-Type |
+| JZ | 1010 | J-Type |
+| HALT | 1011 | J-Type |
 
-The remaining opcode values are reserved for possible future instructions.
+Opcode values from `1100` to `1111` are reserved for future expansion.
 
-## 4. Register Encoding
-
-The two-bit register field identifies one of the four general-purpose registers.
+## 7. Register Encoding
 
 | Register | Binary Encoding |
 |---|---|
@@ -92,31 +120,91 @@ The two-bit register field identifies one of the four general-purpose registers.
 | R2 | 10 |
 | R3 | 11 |
 
-## 5. Immediate and Address Representation
+## 8. Immediate Value Representation
 
-Immediate values are represented using 8 bits.
+Immediate operands are 8 bits wide.
 
-- Unsigned values: 0 to 255.
-- Signed values: −128 to +127 using two's complement representation.
+Unsigned values range from 0 to 255. Signed values can be represented using 8-bit two's complement, with a range from −128 to +127.
 
-For ADDI, negative values can be represented using two's complement. For example, −1 is represented as `11111111`.
+For example:
 
-Memory addresses and jump addresses are also represented using 8 bits, allowing access to 256 locations.
+| Decimal Value | 8-bit Representation |
+|---|---|
+| 10 | 00001010 |
+| 1 | 00000001 |
+| 0 | 00000000 |
+| −1 | 11111111 |
 
-## 6. Instruction Execution
+Arithmetic operations produce 8-bit results. Overflow is discarded, and the result is retained modulo 256.
 
-Each instruction follows the basic processor execution sequence:
+## 9. Binary Encoding Examples
 
-1. Fetch: Read the instruction from instruction memory using the Program Counter.
-2. Decode: Identify the opcode and extract the required operands.
-3. Execute: Perform the specified arithmetic, logical, memory, or control operation.
-4. Write Back: Store the result in the destination register when required.
-5. Update PC: Move to the next instruction or load a jump address.
+The following examples demonstrate how assembly instructions are represented in binary.
 
-The Program Counter normally advances to the next instruction by adding one. Jump instructions modify the Program Counter according to their specified operation.
+**Example 1: LOADI R1, 10**
 
-## 7. Design Considerations
+| Field | Binary |
+|---|---|
+| Opcode | 0000 |
+| RD | 01 |
+| Immediate | 00001010 |
+| Reserved | 00 |
 
-The fixed-length instruction format simplifies instruction fetching and decoding.
+Encoded instruction:
 
-Separating instructions into R-Type, I-Type, M-Type, and J-Type formats provides a consistent encoding structure and supports straightforward RTL implementation.
+`0000 01 00001010 00`
+
+**Example 2: ADD R0, R0, R1**
+
+| Field | Binary |
+|---|---|
+| Opcode | 0100 |
+| RD | 00 |
+| RS | 00 |
+| RT | 01 |
+| Reserved | 000000 |
+
+Encoded instruction:
+
+`0100 00 00 01 000000`
+
+**Example 3: ADDI R1, 255**
+
+| Field | Binary |
+|---|---|
+| Opcode | 0101 |
+| RD | 01 |
+| Immediate | 11111111 |
+| Reserved | 00 |
+
+Encoded instruction:
+
+`0101 01 11111111 00`
+
+**Example 4: JZ 6**
+
+| Field | Binary |
+|---|---|
+| Opcode | 1010 |
+| Address | 00000110 |
+| Reserved | 0000 |
+
+Encoded instruction:
+
+`1010 00000110 0000`
+
+## 10. Instruction Fetch and Addressing
+
+The Program Counter holds the address of the next instruction in instruction memory.
+
+Each instruction occupies one 16-bit memory location. Under normal execution, the PC increments by one after fetching an instruction.
+
+For JMP and JZ, the target address is loaded directly into the PC.
+
+The instruction address range is 0 to 255, corresponding to the 256 instruction memory locations.
+
+## 11. Design Considerations
+
+The fixed-length format provides a consistent instruction structure. Separate instruction types allow the processor to distinguish between register operations, immediate operations, memory access, and program control.
+
+Reserved bits are set to zero in this version of the architecture and are available for future extensions.
