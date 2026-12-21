@@ -1,36 +1,54 @@
-# 8-bit Mini CPU
+# 8-bit Mini CPU — Week 1: ISA Design & Datapath Specification
 
-## Project Overview
-The **8-bit Mini CPU** is a processor design project implementing a custom **12-instruction ISA** supporting arithmetic, logical, data transfer, and control-flow operations.
+![Week](https://img.shields.io/badge/Week-1-blue)
+![Phase](https://img.shields.io/badge/Phase-Architecture%20%26%20ISA-informational)
+![Status](https://img.shields.io/badge/Status-Approved%20(100%2F100)-success)
 
-The processor uses a **single-cycle Harvard architecture** with separate instruction and data memories, four 8-bit general-purpose registers (`R0`–`R3`), an 8-bit ALU, a Zero Flag (`Z`), an 8-bit Program Counter (`PC`), and a combinational Control Unit.
+Architecture specification, 12-instruction fixed 16-bit ISA, encoding formats, datapath schematic, and hand-written `add_1_to_10.asm` reference program.
 
-## Architecture Specifications
+---
 
-| Parameter | Specification |
+## 1. Overview
+Week 1 establishes the complete hardware-software contract for the **8-bit single-cycle Harvard Mini CPU**. Every subsequent RTL module, testbench, and assembler task adheres to the bit widths, opcodes, and control signals defined here.
+
+---
+
+## 2. Directory Structure
+
+```text
+week1/
+├── README.md
+├── diagrams/
+│   └── cpu_datapath.png
+├── docs/
+│   ├── ISA_Design.md
+│   ├── Instruction_Encoding.md
+│   └── Datapath_Explanation.md
+└── programs/
+    └── add_1_to_10.asm
+```
+
+---
+
+## 3. Deliverables & Key Specs
+
+| File | Contents |
 | :--- | :--- |
-| **Data Width** | 8 bits (`0–255` unsigned / `−128` to `+127` two's complement) |
-| **Instruction Width** | 16 bits (fixed) |
-| **General-Purpose Registers** | 4 (`R0`–`R3`), 8 bits each |
-| **Program Counter (`PC`)** | 8 bits (`0x00`–`0xFF`) |
-| **Instruction Memory (`IMEM`)** | 256 × 16 bits (ROM) |
-| **Data Memory (`DMEM`)** | 256 × 8 bits (RAM) |
-| **Instruction Set** | 12 instructions (`R`/`I`/`M`/`J` formats) |
-| **Execution Model** | Single-cycle (combinational control) |
-| **Status Flag** | Zero Flag (`Z`) |
+| `docs/ISA_Design.md` | 12 instructions (`LOADI`, `LOAD`, `STORE`, `MOV`, `ADD`, `ADDI`, `SUB`, `AND`, `OR`, `JMP`, `JZ`, `HALT`), `R0`–`R3`, `Z` flag |
+| `docs/Instruction_Encoding.md` | 16-bit R/I/M/J-type formats, reserved-bit policy, two-pass label resolution |
+| `docs/Datapath_Explanation.md` | Single-cycle functional units, control signals, execution flow |
+| `diagrams/cpu_datapath.png` | Block diagram showing data buses (solid) and control/status lines (dashed) |
+| `programs/add_1_to_10.asm` | Hand-written loop summing `1..10` (`R0 = 55 = 0x37`) |
 
-## Datapath Diagram
-![8-bit Mini CPU Datapath](diagrams/cpu_datapath.png)
+---
 
-* **Solid lines** represent data buses (`PC`, `IMEM`, `Register File`, `ALU`, `DMEM`, and `Writeback MUX`).
-* **Dashed lines** represent control signals (`pc_sel`, `reg_write`, `alu_op`, `flag_we`, `mem_write`, `wb_sel`) and `Z` flag feedback to the Control Unit.
+## 4. Verification / Artifacts
 
-## Project Structure (`week1/`)
-* [`docs/ISA_Design.md`](docs/ISA_Design.md) — 12-instruction ISA, register organization, and `Z` flag semantics.
-* [`docs/Instruction_Encoding.md`](docs/Instruction_Encoding.md) — 16-bit formats, opcode assignments, binary examples, and label resolution.
-* [`docs/Datapath_Explanation.md`](docs/Datapath_Explanation.md) — Single-cycle datapath units, control signals, and execution flow.
-* [`diagrams/cpu_datapath.png`](diagrams/cpu_datapath.png) — CPU datapath diagram.
-* [`programs/add_1_to_10.asm`](programs/add_1_to_10.asm) — Assembly program summing integers 1 to 10 (expected result: `R0 = 55 = 0x37`).
+![CPU Datapath Diagram](diagrams/cpu_datapath.png)
 
-## Expected Outcome
-A complete, internally consistent 8-bit single-cycle CPU specification ready for Verilog HDL RTL implementation, Python assembler development, and Icarus Verilog / GTKWave simulation in Weeks 2–4.
+* **Expected Output:** Complete, internally consistent ISA ready for Verilog RTL implementation in Week 2.
+
+---
+
+## 5. Navigation
+[← Repository Root](../README.md) · [Next: Week 2 →](../week2/README.md)
