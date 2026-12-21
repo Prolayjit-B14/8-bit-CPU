@@ -1,34 +1,26 @@
 
-module register_file (
-    input wire clk,
-    input wire reset,
-    input wire reg_write,
+module alu (
+    input wire [7:0] operand_a,
+    input wire [7:0] operand_b,
+    input wire [2:0] alu_control,
 
-    input wire [1:0] read_addr1,
-    input wire [1:0] read_addr2,
-    input wire [1:0] write_addr,
-
-    input wire [7:0] write_data,
-
-    output wire [7:0] read_data1,
-    output wire [7:0] read_data2
+    output reg [7:0] result,
+    output wire zero
 );
 
-    reg [7:0] registers [0:3];
-    integer i;
+    always @(*) begin
+        case (alu_control)
 
-    always @(posedge clk or posedge reset) begin
-        if (reset) begin
-            for (i = 0; i < 4; i = i + 1)
-                registers[i] <= 8'b0;
-        end
-        else if (reg_write) begin
-            registers[write_addr] <= write_data;
-        end
+            3'b000: result = operand_a + operand_b;
+            3'b001: result = operand_a - operand_b;
+            3'b010: result = operand_a & operand_b;
+            3'b011: result = operand_a | operand_b;
+
+            default: result = 8'b0;
+
+        endcase
     end
 
-    assign read_data1 = registers[read_addr1];
-    assign read_data2 = registers[read_addr2];
+    assign zero = (result == 8'b0);
 
 endmodule
-
