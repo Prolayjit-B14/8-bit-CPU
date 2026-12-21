@@ -1,58 +1,42 @@
-# 8-bit Mini CPU — Week 1: ISA & Datapath Design
+# 8-bit Mini CPU – Week 1
 
-## 1. Architecture Overview
-* **Architecture:** Single-cycle Harvard (separate instruction ROM and data RAM)
-* **Data width:** 8-bit (`0–255` unsigned / `-128` to `+127` signed)
-* **Instruction width:** 16-bit fixed (`[15:0]`)
-* **Program Counter (`PC`):** 8-bit (`0x00`–`0xFF`, up to 256 instructions)
-* **Instruction Memory (`imem`):** 256 × 16-bit ROM
-* **Data Memory (`dmem`):** 256 × 8-bit RAM (async read, sync write)
-* **Register File (`regfile`):** 4 × 8-bit registers (`R0`–`R3`)
-* **Flags:** `Z` (Zero) and `C` (Carry/Borrow), updated by ALU instructions
+## Project Overview
 
-## 2. Instruction Encoding (16-bit Fixed)
+The 8-bit Mini CPU is a simple processor designed to understand the fundamental concepts of computer architecture and digital system design.
 
-| Bits | `[15:12]` (4 bits) | `[11:10]` (2 bits) | `[9:8]` (2 bits) | `[7:0]` (8 bits) |
-| :--- | :---: | :---: | :---: | :---: |
-| **Field** | `opcode` | `Rd` (dest / ALU A) | `Rs` (source / ALU B) | `imm` / `addr` |
+The project involves defining a custom Instruction Set Architecture (ISA), designing instruction formats, and developing the processor's datapath.
 
-Register codes: `00` = `R0`, `01` = `R1`, `10` = `R2`, `11` = `R3`. Unused bits are `0`.
+The processor will use an 8-bit data architecture with a custom instruction set and a 16-bit instruction format. It is intended to execute basic arithmetic, logical, data transfer, and control flow operations.
 
-## 3. Instruction Set Architecture (11 Instructions)
+## Architecture Specifications
 
-| Opcode | Hex | Mnemonic | Operation | Flags |
-| :---: | :---: | :--- | :--- | :---: |
-| `0000` | `0` | `NOP` | No operation (`PC ← PC + 1`) | — |
-| `0001` | `1` | `MOVI Rd, #imm` | `Rd ← imm` | — |
-| `0010` | `2` | `ADD Rd, Rs` | `Rd ← Rd + Rs` | `Z, C` |
-| `0011` | `3` | `SUB Rd, Rs` | `Rd ← Rd - Rs` | `Z, C` |
-| `0100` | `4` | `AND Rd, Rs` | `Rd ← Rd & Rs` | `Z` |
-| `0101` | `5` | `OR Rd, Rs` | `Rd ← Rd \| Rs` | `Z` |
-| `0110` | `6` | `LOAD Rd, [addr]` | `Rd ← dmem[addr]` | — |
-| `0111` | `7` | `STORE Rs, [addr]` | `dmem[addr] ← Rs` | — |
-| `1000` | `8` | `JMP addr` | `PC ← addr` | — |
-| `1001` | `9` | `JZ addr` | `if (Z) PC ← addr; else PC ← PC + 1` | — |
-| `1111` | `F` | `HALT` | `PC ← PC` (freeze CPU) | — |
+| Parameter | Specification |
+|---|---|
+| Data Width | 8-bit |
+| Instruction Width | 16-bit |
+| General-Purpose Registers | 4 |
+| Register Width | 8-bit |
+| Program Counter | 8-bit |
+| Data Memory | 256 × 8-bit |
+| Instruction Memory | 256 × 16-bit |
+| Instruction Count | 12 |
 
-## 4. Datapath Diagram
-![8-bit Mini CPU Datapath](datapath.png)
+## Week 1 Objectives
 
-* **Solid lines** represent the 8-bit/16-bit data buses.
-* **Dashed lines** represent control signals (`pc_sel`, `reg_write`, `alu_op`, `flag_we`, `mem_write`, `wb_sel`) and the `Z` flag feedback to the Control Unit.
+- Define the instruction set architecture.
+- Design instruction formats and opcode assignments.
+- Identify the processor's major functional units.
+- Develop the CPU datapath architecture.
+- Write an assembly program to calculate the sum of integers from 1 to 10.
 
-## 5. Hand-Written Test Program (`sum_1_to_10.asm`)
-Computes `1 + 2 + ... + 10 = 55` (`0x37`) and stores it at `dmem[0x10]`.
+## Project Structure
 
-| Addr | Assembly | Binary (`op \| Rd \| Rs \| imm/addr`) | Hex |
-| :---: | :--- | :--- | :---: |
-| `0x00` | `MOVI R0, #0` | `0001 00 00 00000000` | `1000` |
-| `0x01` | `MOVI R1, #10` | `0001 01 00 00001010` | `140A` |
-| `0x02` | `MOVI R2, #1` | `0001 10 00 00000001` | `1801` |
-| `0x03` | `ADD R0, R1` | `0010 00 01 00000000` | `2100` |
-| `0x04` | `SUB R1, R2` | `0011 01 10 00000000` | `3600` |
-| `0x05` | `JZ 0x07` | `1001 00 00 00000111` | `9007` |
-| `0x06` | `JMP 0x03` | `1000 00 00 00000011` | `8003` |
-| `0x07` | `STORE R0, [0x10]` | `0111 00 00 00010000` | `7010` |
-| `0x08` | `HALT` | `1111 00 00 00000000` | `F000` |
+- `docs/ISA_Design.md` – Instruction set and operations.
+- `docs/Instruction_Encoding.md` – Instruction formats and opcode allocation.
+- `docs/Datapath_Explanation.md` – Processor architecture and datapath.
 
-**Result:** After 10 iterations, `R0 = 0x37` (55), `R1 = 0`, `Z = 1`, `JZ 0x07` triggers, `dmem[0x10]` stores `0x37`, and the CPU halts at `0x08`.
+## Expected Outcome
+
+A documented processor architecture with a defined instruction set, instruction encoding, datapath design, and a sample assembly program.
+
+The architecture will serve as the foundation for RTL implementation and simulation in the following stages.
