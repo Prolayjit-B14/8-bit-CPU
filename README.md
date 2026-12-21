@@ -1,258 +1,103 @@
 # 8-bit Mini CPU
 
-**Track:** VLSI · Intermediate  
-**Architecture:** Single-Cycle Harvard 8-bit Processor (16-bit Fixed Instructions)  
-**Goal:** Design a custom 8-bit processor with its own instruction set and execute programs on it in RTL simulation.
+![Track](https://img.shields.io/badge/Track-VLSI%20Intermediate-blue)
+![Architecture](https://img.shields.io/badge/Architecture-Single--Cycle%20Harvard-informational)
+![HDL](https://img.shields.io/badge/HDL-Verilog-orange)
+![Simulator](https://img.shields.io/badge/Simulator-Icarus%20Verilog%20%7C%20GTKWave-success)
+
+A custom 8-bit single-cycle Harvard processor with a 12-instruction fixed 16-bit ISA, built from specification through synthesizable Verilog HDL and end-to-end simulation.
 
 ---
 
-## 1. Project Overview & Outcome
-The **8-bit Mini CPU** is a custom processor designed from the instruction set level up to synthesizable Verilog HDL and simulation. It uses a **single-cycle Harvard organization** with separate instruction memory (`IMEM`) and data memory (`DMEM`), allowing instruction fetch and data access to complete without structural conflicts inside a single clock cycle.
+## 1. Overview
+This project implements an 8-bit CPU from the instruction set architecture (ISA) level up to RTL simulation using **Icarus Verilog** and **GTKWave / EPWave**. Separate instruction memory (`IMEM`) and data memory (`DMEM`) allow fetch and data access within a single clock cycle without structural conflicts.
 
-**Target Outcome:** A working 8-bit CPU featuring four general-purpose registers (`R0`–`R3`), an 8-bit ALU, a Zero Flag (`Z`), a program counter (`PC`), separate instruction/data memories, a combinational control unit, and a Python assembler—verified in simulation running custom programs.
-
----
-
-## 2. Architecture Specifications
-
-| Parameter | Specification | Notes |
-| :--- | :--- | :--- |
-| **Execution Model** | Single-cycle | 1 instruction per clock cycle (combinational control) |
-| **Memory Organization** | Harvard | Separate `IMEM` (ROM) and `DMEM` (RAM) |
-| **Data Width** | 8 bits | `0–255` unsigned / `−128` to `+127` two's complement |
-| **Instruction Width** | 16 bits (fixed) | `[15:0]` uniform fetch width |
-| **General-Purpose Registers** | 4 (`R0`–`R3`) | 8 bits each; encoded with 2 bits (`00`–`11`) |
-| **Program Counter (`PC`)** | 8 bits | Addresses `0x00`–`0xFF` (256 instructions) |
-| **Instruction Memory (`IMEM`)** | 256 × 16 bits | Combinational read addressed by `PC`; loaded via `$readmemh` |
-| **Data Memory (`DMEM`)** | 256 × 8 bits | Combinational read, synchronous write on `posedge clk` |
-| **Instruction Set** | 12 instructions | `R`, `I`, `M`, and `J` formats (4 opcodes reserved) |
-| **Status Flag** | Zero Flag (`Z`, 1-bit) | Updated on `ADD`, `ADDI`, `SUB`, `AND`, `OR` |
-
----
-
-## 3. Instruction Set Architecture (12 Instructions)
-
-| Opcode | Hex | Mnemonic | Format | Operation | Updates `Z` | Description |
-| :---: | :---: | :--- | :---: | :--- | :---: | :--- |
-| `0000` | `0` | `LOADI RD, Imm` | I-Type | `R[d] ← Imm` | No | Load 8-bit immediate into `R[d]` |
-| `0001` | `1` | `LOAD RD, Addr` | M-Type | `R[d] ← DMEM[Addr]` | No | Read byte from data memory into `R[d]` |
-| `0010` | `2` | `STORE RS, Addr` | M-Type | `DMEM[Addr] ← R[s]` | No | Write `R[s]` to data memory |
-| `0011` | `3` | `MOV RD, RS` | R-Type | `R[d] ← R[s]` | No | Copy `R[s]` to `R[d]` (`RT = 00`) |
-| `0100` | `4` | `ADD RD, RS, RT` | R-Type | `R[d] ← R[s] + R[t]` | Yes | Add two registers (mod 256) |
-| `0101` | `5` | `ADDI RD, Imm` | I-Type | `R[d] ← R[d] + Imm` | Yes | Add 8-bit immediate to `R[d]` (mod 256) |
-| `0110` | `6` | `SUB RD, RS, RT` | R-Type | `R[d] ← R[s] - R[t]` | Yes | Subtract `R[t]` from `R[s]` (mod 256) |
-| `0111` | `7` | `AND RD, RS, RT` | R-Type | `R[d] ← R[s] & R[t]` | Yes | Bitwise AND |
-| `1000` | `8` | `OR RD, RS, RT` | R-Type | `R[d] ← R[s] \| R[t]` | Yes | Bitwise OR |
-| `1001` | `9` | `JMP Addr` | J-Type | `PC ← Addr` | No | Unconditional jump to absolute address |
-| `1010` | `A` | `JZ Addr` | J-Type | `if (Z) PC ← Addr` | No | Jump if Zero Flag is set |
-| `1011` | `B` | `HALT` | J-Type | `PC ← PC` | No | Freeze execution (`Addr = 0x00`) |
-
-*Opcodes `1100`–`1111` (`0xC`–`0xF`) are reserved for future expansion.*  
-*Register Encoding: `R0 = 00`, `R1 = 01`, `R2 = 10`, `R3 = 11`.*
-
----
-
-## 4. 16-bit Instruction Encoding Formats
-
-| Format | `[15:12]` (4b) | `[11:10]` (2b) | `[9:8]` (2b) | `[7:6]` (2b) | `[5:0]` (6b) | Instructions |
-| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **R-Type** | `OPCODE` | `RD` | `RS` | `RT` | `RESERVED (0)` | `MOV`, `ADD`, `SUB`, `AND`, `OR` |
-
-| Format | `[15:12]` (4b) | `[11:10]` (2b) | `[9:2]` (8b) | `[1:0]` (2b) | Instructions |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| **I-Type** | `OPCODE` | `RD` | `IMMEDIATE` | `RESERVED (0)` | `LOADI`, `ADDI` |
-| **M-Type** | `OPCODE` | `REG (RD/RS)` | `ADDRESS` | `RESERVED (0)` | `LOAD`, `STORE` |
-
-| Format | `[15:12]` (4b) | `[11:4]` (8b) | `[3:0]` (4b) | Instructions |
-| :--- | :---: | :---: | :---: | :--- |
-| **J-Type** | `OPCODE` | `ADDRESS` | `RESERVED (0)` | `JMP`, `JZ`, `HALT` |
-
-All reserved bits are fixed to `0` by the assembler and ignored by the decoder. Symbolic jump labels are resolved in two passes (Pass 1 records instruction addresses starting at `0x00`; Pass 2 substitutes 8-bit absolute addresses).
-
----
-
-## 5. Datapath Diagram & Control Signals
-
-![8-bit Mini CPU Datapath](week1/diagrams/cpu_datapath.png)
-
-* **Solid black lines** represent data buses (`PC`, `IMEM`, `Register File`, `ALU`, `DMEM`, and `Writeback MUX`).
-* **Dashed red lines** represent control and status signals generated by or fed back into the combinational Control Unit.
-
-| Control Signal | Role |
+| Parameter | Specification |
 | :--- | :--- |
-| `pc_sel` | Selects next `PC`: `PC + 1` (`00`), jump/branch target address (`01`), or `PC` hold on `HALT` (`10`) |
-| `reg_write` | Enables synchronous write into destination register `R[d]` on `posedge clk` |
-| `alu_src` | Selects ALU operand B: `rt_data` (`0`) or 8-bit immediate (`1`, for `ADDI`) |
-| `alu_op` | Selects active ALU operation (`ADD`, `SUB`, `AND`, `OR`) |
-| `flag_we` | Updates the `Z` flag register on arithmetic/logical instructions |
-| `mem_write` | Enables synchronous write to `DMEM` during `STORE` |
-| `wb_sel` | Selects writeback source: `ALU Result` (`00`), `DMEM Read Data` (`01`), `Immediate` (`10`), or `rs_data` (`11`, for `MOV`) |
-| `use_rd_as_rs` | Selects `R[rd]` as source operand for `ADDI` and `STORE` |
-| `halted` | Asserted high when executing `HALT` (`0xB`) |
+| **Execution Model** | Single-cycle (combinational control) |
+| **Memory Organization** | Harvard (`IMEM` ROM + `DMEM` RAM) |
+| **Data Width** | 8 bits (`0–255` unsigned / `−128` to `+127` signed) |
+| **Instruction Width** | 16 bits (fixed) |
+| **Registers** | 4 × 8-bit (`R0`–`R3`) |
+| **Program Counter (`PC`)** | 8 bits (`0x00`–`0xFF`) |
+| **Instruction Memory (`IMEM`)** | 256 × 16-bit (loaded via `$readmemh`) |
+| **Data Memory (`DMEM`)** | 256 × 8-bit (async read, sync write) |
+| **Status Flag** | 1-bit Zero Flag (`Z`) |
 
 ---
 
-## 6. Reference Program: Sum of Integers 1 to 10 (`add_1_to_10.asm`)
-
-Computes `1 + 2 + … + 10 = 55` (`0x37`). Uses `ADDI R1, 255` (`0xFF`, equivalent to `−1` in 8-bit two's complement modulo 256) to decrement the counter and update the Zero Flag (`Z`).
-
-| Addr | Label | Assembly | Binary (`[15:0]`) | Hex | Action |
-| :---: | :---: | :--- | :--- | :---: | :--- |
-| `0x00` | — | `LOADI R0, 0` | `0000 00 00000000 00` | `0x0000` | `R0 = 0` (accumulator) |
-| `0x01` | — | `LOADI R1, 10` | `0000 01 00001010 00` | `0x0428` | `R1 = 10` (counter) |
-| `0x02` | `LOOP:` | `ADD R0, R0, R1` | `0100 00 00 01 000000` | `0x4040` | `R0 = R0 + R1` |
-| `0x03` | — | `ADDI R1, 255` | `0101 01 11111111 00` | `0x57FC` | `R1 = (R1 + 255) mod 256`, sets `Z` |
-| `0x04` | — | `JZ END` | `1010 00000110 0000` | `0xA060` | If `Z == 1`, jump to `0x06` |
-| `0x05` | — | `JMP LOOP` | `1001 00000010 0000` | `0x9020` | Jump to `0x02` |
-| `0x06` | `END:` | `HALT` | `1011 00000000 0000` | `0xB000` | Stop; final `R0 = 55 (0x37)` |
-
-On iteration 10: `R0 = 54 + 1 = 55 (0x37)`, `R1 = (1 + 255) mod 256 = 0`, `Z = 1`, `JZ END` branches to `0x06`, and `HALT` stops execution.
-
----
-
-## 7. Week 2: Datapath RTL & Unit Verification Summary
-
-All five standalone datapath modules were implemented in Verilog HDL and verified independently with self-checking testbenches using Icarus Verilog and GTKWave/EPWave.
-
-| Block | RTL File | Testbench | Verification Highlights | Status |
-| :--- | :--- | :--- | :--- | :---: |
-| **Program Counter** | `week2/rtl/program_counter.v` | `week2/testbench/tb_program_counter.v` | Reset, `PC + 1`, jump to `0x06`, `HALT` hold | PASS |
-| **Instruction Memory** | `week2/rtl/instruction_memory.v` | `week2/testbench/tb_instruction_memory.v` | `$readmemh` load of `memory/program.hex` (`0x00`–`0x06`) | PASS |
-| **Register File** | `week2/rtl/register_file.v` | `week2/testbench/tb_register_file.v` | Reset, write-enable gating, dual-port reads (`R0`–`R3`) | PASS |
-| **ALU** | `week2/rtl/alu.v` | `week2/testbench/tb_alu.v` | `ADD`, `ADDI` wraparound, `SUB`, `AND`, `OR`, `Z` flag | PASS |
-| **Data Memory** | `week2/rtl/data_memory.v` | `week2/testbench/tb_data_memory.v` | Zero init, sync write, write-enable gating, async read | PASS |
-
----
-
-## 8. Week 3: Control Unit & Full CPU Integration
-
-All five Week 2 datapath blocks were wired together with the new combinational **Control Unit** (`control_unit.v`) and **1-bit Zero Flag register** inside `cpu_top.v`.
-
-| File | Description |
-| :--- | :--- |
-| `week3/rtl/control_unit.v` | Decodes 4-bit opcode (`instr[15:12]`) and `z_flag_reg` into control signals |
-| `week3/rtl/cpu_top.v` | Single-cycle top-level CPU integrating PC, IMEM, CU, RF, ALU, and DMEM |
-| `week3/testbench/tb_cpu_top.v` | Executes `add_1_to_10` from `memory/program.hex` and asserts `R0 = 55 (0x37)`, `R1 = 0`, `Z = 1`, `halted = 1` |
-
-### Quick Run (Week 3 Top-Level Simulation)
-
-```bash
-cd week3
-mkdir -p simulation
-iverilog -o cpu.out rtl/*.v testbench/tb_cpu_top.v && vvp cpu.out
-gtkwave simulation/cpu_top.vcd &
-```
-
-### Expected Final State
-* `PC = 0x06` (`INSTR = 0xB000`, `HALT`)
-* `R0 = 55 (0x37)`
-* `R1 = 0 (0x00)`
-* `Z = 1`
-* `halted = 1`
-
----
-
-## 9. Tools & Simulation Setup
-* **HDL & Simulation:** Verilog, Icarus Verilog (`iverilog` / `vvp`), GTKWave
-* **Synthesis (optional):** Yosys
-* **Assembler:** Python (planned for Week 4)
-* **Reference / Practice:** HDLBits, Icarus Verilog documentation
-
-**Simulator options:**
-* **Ubuntu / WSL:** `sudo apt install iverilog gtkwave yosys`
-* **Windows:** OSS CAD Suite (`windows-x64`) → run `start.bat`
-* **macOS:** `brew install icarus-verilog yosys`
-* **Browser:** EDA Playground (Icarus Verilog + Open EPWave after run)
-
----
-
-## 10. Repository Structure
+## 2. Repository Structure
 
 ```text
 .
 ├── README.md
 ├── week1/
 │   ├── README.md
-│   ├── diagrams/
-│   │   └── cpu_datapath.png
+│   ├── diagrams/cpu_datapath.png
 │   ├── docs/
 │   │   ├── ISA_Design.md
 │   │   ├── Instruction_Encoding.md
 │   │   └── Datapath_Explanation.md
-│   └── programs/
-│       └── add_1_to_10.asm
+│   └── programs/add_1_to_10.asm
 ├── week2/
 │   ├── README.md
 │   ├── rtl/
-│   │   ├── program_counter.v
-│   │   ├── instruction_memory.v
-│   │   ├── register_file.v
-│   │   ├── alu.v
-│   │   └── data_memory.v
 │   ├── testbench/
-│   │   ├── tb_program_counter.v
-│   │   ├── tb_instruction_memory.v
-│   │   ├── tb_register_file.v
-│   │   ├── tb_alu.v
-│   │   └── tb_data_memory.v
-│   ├── memory/
-│   │   └── program.hex
-│   ├── simulation/
-│   │   ├── program_counter.vcd
-│   │   ├── instruction_memory.vcd
-│   │   ├── register_file.vcd
-│   │   ├── alu.vcd
-│   │   └── data_memory.vcd
-│   └── screenshots/
-│       ├── program_counter_test.png
-│       ├── instruction_memory_test.png
-│       ├── register_file_test.png
-│       ├── alu_test.png
-│       └── data_memory_test.png
+│   ├── memory/program.hex
+│   ├── simulation/*.vcd
+│   └── screenshots/*.png
 └── week3/
     ├── README.md
     ├── rtl/
-    │   ├── program_counter.v
-    │   ├── instruction_memory.v
-    │   ├── register_file.v
-    │   ├── alu.v
-    │   ├── data_memory.v
-    │   ├── control_unit.v
-    │   └── cpu_top.v
-    ├── testbench/
-    │   └── tb_cpu_top.v
-    ├── memory/
-    │   └── program.hex
-    ├── simulation/
-    │   └── cpu_top.vcd
-    └── screenshots/
-        └── cpu_top_wave.png
+    ├── testbench/tb_cpu_top.v
+    ├── memory/program.hex
+    ├── simulation/cpu_top.vcd
+    └── screenshots/cpu_top_wave.png
 ```
 
 ---
 
-## 11. Project Roadmap
+## 3. Milestone Roadmap
 
-* **Week 1 — Design the Instruction Set (Approved · 100/100)**
-  * [`week1/README.md`](week1/README.md) — Week 1 summary
-  * [`week1/docs/ISA_Design.md`](week1/docs/ISA_Design.md) — Full 12-instruction ISA, register organization, `Z` flag semantics, and trade-offs
-  * [`week1/docs/Instruction_Encoding.md`](week1/docs/Instruction_Encoding.md) — Bit positions, reserved-bit policy, binary examples, and two-pass label resolution
-  * [`week1/docs/Datapath_Explanation.md`](week1/docs/Datapath_Explanation.md) — Single-cycle functional units, control signals, and execution flow
-  * [`week1/diagrams/cpu_datapath.png`](week1/diagrams/cpu_datapath.png) — CPU datapath schematic
-  * [`week1/programs/add_1_to_10.asm`](week1/programs/add_1_to_10.asm) — Hand-written sum 1–10 assembly program
-* **Week 2 — Datapath Blocks (Completed)**
-  * [`week2/README.md`](week2/README.md) — Week 2 overview, run commands, and waveform screenshots
-  * Standalone Verilog RTL for `program_counter`, `instruction_memory` (`$readmemh`), `register_file`, `alu`, and `data_memory` with passing unit testbenches
-* **Week 3 — Control Unit & First Program (Completed)**
-  * [`week3/README.md`](week3/README.md) — Control unit truth table, top-level CPU wiring, simulation results, and waveform trace
-  * Executes `add_1_to_10.asm` end-to-end (`R0 = 55 = 0x37`, `R1 = 0`, `Z = 1`, `halted = 1`)
-* **Week 4 — Assembler & Demo (Upcoming)**
-  * Build a Python assembler (two-pass label resolution) and run an end-to-end simulation demo
+| Week | Title | Deliverable | Status | Link |
+| :---: | :--- | :--- | :---: | :--- |
+| **Week 1** | Design the Instruction Set | 12-instruction ISA, 16-bit encodings, datapath diagram, `add_1_to_10.asm` | Approved (`100/100`) | [`week1/`](week1/README.md) |
+| **Week 2** | Datapath Blocks | 5 Verilog RTL blocks, self-checking unit tests, 16-bit `program.hex` | Complete (`95–100/100`) | [`week2/`](week2/README.md) |
+| **Week 3** | Control Unit & First Program | `control_unit.v`, `cpu_top.v`, `tb_cpu_top.v` running `add_1_to_10` (`R0=55`) | In Progress / Ready | [`week3/`](week3/README.md) |
+| **Week 4** | Assembler & Demo | Two-pass Python assembler & end-to-end demo | Upcoming | — |
 
 ---
 
-## 12. Optional Extensions (Go Further)
+## 4. Reference Program (`add_1_to_10.asm`)
 
-* Add `CALL`/`RET` with a stack pointer and write a program using a subroutine.
-* Convert the single-cycle design into a 2- or 3-stage pipeline with branch hazard handling.
-* Add a memory-mapped output port and print results through a UART TX module.
+Computes `1 + 2 + … + 10 = 55` (`0x37`).
+
+| Addr | Assembly | 16-bit Hex | Operation |
+| :---: | :--- | :---: | :--- |
+| `0x00` | `LOADI R0, 0` | `0000` | `R0 = 0` |
+| `0x01` | `LOADI R1, 10` | `0428` | `R1 = 10` |
+| `0x02` | `ADD R0, R0, R1` | `4040` | `R0 = R0 + R1` |
+| `0x03` | `ADDI R1, 255` | `57FC` | `R1 = (R1 + 255) mod 256`, sets `Z` |
+| `0x04` | `JZ END` (`0x06`) | `A060` | Branch to `0x06` if `Z == 1` |
+| `0x05` | `JMP LOOP` (`0x02`) | `9020` | Jump to `0x02` |
+| `0x06` | `HALT` | `B000` | Stop (`R0 = 55 / 0x37`) |
+
+---
+
+## 5. Tools & Simulation Setup
+* **Ubuntu / WSL:** `sudo apt install iverilog gtkwave yosys`
+* **Windows:** OSS CAD Suite (`windows-x64`)
+* **macOS:** `brew install icarus-verilog yosys`
+* **Browser:** EDA Playground (Icarus Verilog + **Open EPWave after run**)
+
+---
+
+## 6. Verification Summary
+* **Week 1:** ISA, encoding tables, datapath schematic, and hand-assembled `add_1_to_10.asm` verified.
+* **Week 2:** All 5 standalone datapath unit testbenches pass with `0 errors`.
+* **Week 3:** Top-level CPU executes `add_1_to_10.asm` from `memory/program.hex`, halting at `PC = 0x06` with `R0 = 55 (0x37)`, `R1 = 0`, `Z = 1`, `halted = 1`.
+
+---
+
+## 7. Quick Navigation
+[Week 1: ISA Design](week1/README.md) · [Week 2: Datapath Blocks](week2/README.md) · [Week 3: Control Unit & CPU Top](week3/README.md)
